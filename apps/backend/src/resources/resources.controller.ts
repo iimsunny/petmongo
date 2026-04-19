@@ -1,4 +1,11 @@
-import { BadRequestException, Body, Controller, Get, Post, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -103,7 +110,15 @@ export class ResourcesController {
       coverUrl?: string;
     },
   ) {
-    const { name, category, city, locationHint, safetyNote, bestTime, coverUrl } = body;
+    const {
+      name,
+      category,
+      city,
+      locationHint,
+      safetyNote,
+      bestTime,
+      coverUrl,
+    } = body;
     const submitterId = currentUser.id;
 
     if (!name || !category || !city) {

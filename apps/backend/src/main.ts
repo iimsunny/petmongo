@@ -18,7 +18,10 @@ async function bootstrap() {
   const origin: boolean | string[] =
     !corsOriginsRaw || corsOriginsRaw === '*'
       ? true
-      : corsOriginsRaw.split(',').map((s) => s.trim()).filter(Boolean);
+      : corsOriginsRaw
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
 
   app.enableCors({
     origin,
@@ -43,4 +46,4 @@ async function bootstrap() {
     'Bootstrap',
   );
 }
-bootstrap();
+void bootstrap();

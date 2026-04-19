@@ -23,8 +23,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       status = exception.getStatus();
       payload = exception.getResponse();
-    } else if (exception && typeof exception === 'object' && 'code' in exception) {
-      const pgErr = exception as { code?: string; detail?: string; message?: string };
+    } else if (
+      exception &&
+      typeof exception === 'object' &&
+      'code' in exception
+    ) {
+      const pgErr = exception as {
+        code?: string;
+        detail?: string;
+        message?: string;
+      };
       this.logger.error(
         `DB error [${pgErr.code}] on ${req.method} ${req.url}: ${pgErr.message}`,
       );
@@ -37,13 +45,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
       payload = { statusCode: status, message: '服务暂时不可用，请稍后再试' };
     } else {
-      this.logger.error(`Unknown error on ${req.method} ${req.url}: ${String(exception)}`);
+      this.logger.error(
+        `Unknown error on ${req.method} ${req.url}: ${String(exception)}`,
+      );
     }
 
-    res.status(status).json(
-      typeof payload === 'object' && payload !== null
-        ? { statusCode: status, ...payload }
-        : { statusCode: status, message: payload },
-    );
+    res
+      .status(status)
+      .json(
+        typeof payload === 'object' && payload !== null
+          ? { statusCode: status, ...payload }
+          : { statusCode: status, message: payload },
+      );
   }
 }

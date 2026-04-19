@@ -116,18 +116,32 @@ export class AuthController {
         )
       `,
       [
-        id, phone, email, passwordHash, salt, displayName,
-        avatarUrl, coverUrl, city, bio,
-        petName, petBreed, petGender, petBirthday,
+        id,
+        phone,
+        email,
+        passwordHash,
+        salt,
+        displayName,
+        avatarUrl,
+        coverUrl,
+        city,
+        bio,
+        petName,
+        petBreed,
+        petGender,
+        petBirthday,
       ],
     );
 
     const user: UserRow = {
-      id, phone, email,
+      id,
+      phone,
+      email,
       nickname: displayName,
       avatar_url: avatarUrl,
       cover_url: coverUrl,
-      city, bio,
+      city,
+      bio,
       pet_name: petName,
       pet_breed: petBreed,
       pet_gender: petGender,
@@ -228,12 +242,18 @@ export class AuthController {
     );
 
     const user: UserRow = {
-      id, phone, email: null,
+      id,
+      phone,
+      email: null,
       nickname: displayName,
-      avatar_url: null, cover_url: null,
-      city: null, bio: null,
-      pet_name: null, pet_breed: null,
-      pet_gender: null, pet_birthday: null,
+      avatar_url: null,
+      cover_url: null,
+      city: null,
+      bio: null,
+      pet_name: null,
+      pet_breed: null,
+      pet_gender: null,
+      pet_birthday: null,
     };
 
     const token = await this.signToken(user);

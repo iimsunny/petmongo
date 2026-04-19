@@ -30,7 +30,9 @@ export class JwtAuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const req = context.switchToHttp().getRequest<Request & { user?: AuthUser }>();
+    const req = context
+      .switchToHttp()
+      .getRequest<Request & { user?: AuthUser }>();
     const token = this.extractToken(req);
     if (!token) {
       throw new UnauthorizedException('未登录或令牌缺失');

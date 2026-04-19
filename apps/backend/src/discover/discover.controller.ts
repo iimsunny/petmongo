@@ -100,7 +100,16 @@ export class DiscoverController {
       postType?: string;
     },
   ) {
-    const { title, authorAvatarUrl, coverUrl, mediaUrl, category, city, tags, postType } = body;
+    const {
+      title,
+      authorAvatarUrl,
+      coverUrl,
+      mediaUrl,
+      category,
+      city,
+      tags,
+      postType,
+    } = body;
 
     if (!title || !category) {
       throw new BadRequestException('title、category 为必填字段');

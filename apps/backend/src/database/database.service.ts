@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Pool } from 'pg';
+import { Pool, type QueryResultRow } from 'pg';
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
@@ -12,7 +12,10 @@ export class DatabaseService implements OnModuleDestroy {
       this.configService.get<string>('DATABASE_URL') ||
       'postgres://petmongo:petmongo_pwd@localhost:5432/petmongo';
 
-    const sanitized = connectionString.replace(/:\/\/([^:]+):[^@]*@/, '://$1:****@');
+    const sanitized = connectionString.replace(
+      /:\/\/([^:]+):[^@]*@/,
+      '://$1:****@',
+    );
     this.logger.log(`connecting to ${sanitized}`);
 
     this.pool = new Pool({ connectionString });
@@ -22,7 +25,10 @@ export class DatabaseService implements OnModuleDestroy {
     });
   }
 
-  async query<T = unknown>(text: string, params?: unknown[]): Promise<T[]> {
+  async query<T extends QueryResultRow = QueryResultRow>(
+    text: string,
+    params?: unknown[],
+  ): Promise<T[]> {
     const result = await this.pool.query<T>(text, params);
     return result.rows;
   }
