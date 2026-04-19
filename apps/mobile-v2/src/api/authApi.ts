@@ -1,27 +1,25 @@
 import type { User } from '@/types/models';
 import { request } from './client';
 
-export const oneClickLogin = async (payload: { phone: string }): Promise<User> => {
-  try {
-    return await request<User>('/api/auth/one-click', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (/Network request failed|fetch failed/i.test(msg)) {
-      throw new Error('无法连接到服务器，请检查网络或后端是否已启动');
-    }
-    throw err;
-  }
+export type AuthResult = {
+  user: User;
+  token: string;
 };
+
+export const oneClickLogin = async (payload: { phone: string }): Promise<AuthResult> =>
+  request<AuthResult>('/api/auth/one-click', {
+    method: 'POST',
+    skipAuth: true,
+    body: JSON.stringify(payload),
+  });
 
 export const login = async (payload: {
   identifier: string;
   password: string;
-}): Promise<User> =>
-  request<User>('/api/auth/login', {
+}): Promise<AuthResult> =>
+  request<AuthResult>('/api/auth/login', {
     method: 'POST',
+    skipAuth: true,
     body: JSON.stringify(payload),
   });
 
@@ -30,8 +28,9 @@ export const register = async (payload: {
   password: string;
   nickname?: string;
   city?: string;
-}): Promise<User> =>
-  request<User>('/api/auth/register', {
+}): Promise<AuthResult> =>
+  request<AuthResult>('/api/auth/register', {
     method: 'POST',
+    skipAuth: true,
     body: JSON.stringify(payload),
   });

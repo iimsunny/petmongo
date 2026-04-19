@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { APP_GUARD, APP_FILTER } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from './database/database.module';
@@ -11,6 +14,9 @@ import { ResourcesController } from './resources/resources.controller';
 import { DiscoverController } from './discover/discover.controller';
 import { AuthController } from './auth/auth.controller';
 import { UsersController } from './users/users.controller';
+import { HealthController } from './health/health.controller';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 @Module({
   imports: [
@@ -24,10 +30,27 @@ import { UsersController } from './users/users.controller';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60_000,
+        limit: 120,
+      },
+    ]),
+    JwtModule.registerAsync({
+      global: true,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.get<string>('JWT_SECRET') || 'dev-only-change-me',
+        signOptions: {
+          expiresIn: (config.get<string>('JWT_EXPIRES_IN') || '30d') as `${number}${'s' | 'm' | 'h' | 'd'}`,
+        },
+      }),
+    }),
     DatabaseModule,
   ],
   controllers: [
     AppController,
+    HealthController,
     CitiesController,
     CategoriesController,
     ResourcesController,
@@ -35,6 +58,11 @@ import { UsersController } from './users/users.controller';
     AuthController,
     UsersController,
   ],
-  providers: [AppService],
+  providers: [
+    AppService,
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+  ],
 })
 export class AppModule {}

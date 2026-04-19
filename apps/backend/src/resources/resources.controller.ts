@@ -1,11 +1,13 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
+import { Public } from '../common/decorators/public.decorator';
 
 @Controller('api/resources')
 export class ResourcesController {
   constructor(private readonly databaseService: DatabaseService) {}
 
   @Get()
+  @Public()
   async listResources(
     @Query('city') city?: string,
     @Query('category') category?: string,

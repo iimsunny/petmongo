@@ -1,22 +1,14 @@
 import { Controller, Get } from '@nestjs/common';
 import { AppService } from './app.service';
-import { DatabaseService } from './database/database.service';
+import { Public } from './common/decorators/public.decorator';
 
 @Controller()
 export class AppController {
-  constructor(
-    private readonly appService: AppService,
-    private readonly databaseService: DatabaseService,
-  ) {}
+  constructor(private readonly appService: AppService) {}
 
   @Get()
+  @Public()
   getHello(): string {
     return this.appService.getHello();
-  }
-
-  @Get('health/db')
-  async getDbHealth() {
-    await this.databaseService.query('SELECT 1');
-    return { ok: true };
   }
 }

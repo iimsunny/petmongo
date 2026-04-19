@@ -18,7 +18,7 @@ import type { RootStackParamList } from '@/navigation/types';
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
 export const AuthScreen = ({ navigation }: Props) => {
-  const setUser = useSessionStore((s) => s.setUser);
+  const setSession = useSessionStore((s) => s.setSession);
   const [phone, setPhone] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -36,8 +36,8 @@ export const AuthScreen = ({ navigation }: Props) => {
     }
     setLoading(true);
     try {
-      const user = await oneClickLogin({ phone: phone.trim() });
-      await setUser(user);
+      const { user, token } = await oneClickLogin({ phone: phone.trim() });
+      await setSession({ user, token });
       navigation.goBack();
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败');

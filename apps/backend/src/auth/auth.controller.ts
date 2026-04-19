@@ -5,37 +5,75 @@ import {
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
-import { randomBytes, randomUUID, pbkdf2Sync } from 'crypto';
+import { JwtService } from '@nestjs/jwt';
+import { Throttle } from '@nestjs/throttler';
+import { randomBytes, randomUUID, pbkdf2Sync, timingSafeEqual } from 'crypto';
 import { DatabaseService } from '../database/database.service';
+import { Public } from '../common/decorators/public.decorator';
+import { LoginDto, OneClickDto, RegisterDto } from './auth.dto';
 
 const hashPassword = (password: string, salt: string) =>
   pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
 
+const safeEqual = (a: string, b: string) => {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+};
+
+type UserRow = {
+  id: string;
+  phone: string | null;
+  email: string | null;
+  nickname: string | null;
+  avatar_url: string | null;
+  cover_url: string | null;
+  city: string | null;
+  bio: string | null;
+  pet_name: string | null;
+  pet_breed: string | null;
+  pet_gender: string | null;
+  pet_birthday: string | null;
+};
+
+const toPublicUser = (u: UserRow) => ({
+  id: u.id,
+  phone: u.phone,
+  email: u.email,
+  nickname: u.nickname,
+  avatarUrl: u.avatar_url,
+  coverUrl: u.cover_url,
+  city: u.city,
+  bio: u.bio,
+  petName: u.pet_name,
+  petBreed: u.pet_breed,
+  petGender: u.pet_gender,
+  petBirthday: u.pet_birthday,
+});
+
 @Controller('api/auth')
+@Public()
 export class AuthController {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly jwtService: JwtService,
+  ) {}
+
+  private async signToken(user: Pick<UserRow, 'id' | 'phone' | 'email'>) {
+    return this.jwtService.signAsync({
+      sub: user.id,
+      phone: user.phone,
+      email: user.email,
+    });
+  }
 
   @Post('register')
-  async register(
-    @Body()
-    body: {
-      phone?: string;
-      email?: string;
-      password?: string;
-      nickname?: string;
-      city?: string;
-      avatarUrl?: string;
-      coverUrl?: string;
-      bio?: string;
-      petName?: string;
-      petBreed?: string;
-      petGender?: string;
-      petBirthday?: string;
-    },
-  ) {
-    const phone = body.phone?.trim() || null;
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  async register(@Body() body: RegisterDto) {
+    const phone = body.phone.trim();
     const email = body.email?.trim().toLowerCase() || null;
-    const password = body.password?.trim() || '';
+    const password = body.password;
     const nickname = body.nickname?.trim() || '';
     const city = body.city?.trim() || null;
     const avatarUrl = body.avatarUrl?.trim() || null;
@@ -46,17 +84,9 @@ export class AuthController {
     const petGender = body.petGender?.trim() || null;
     const petBirthday = body.petBirthday?.trim() || null;
 
-    if (!phone) {
-      throw new BadRequestException('请提供手机号');
-    }
-    if (!password || password.length < 6) {
-      throw new BadRequestException('密码至少 6 位');
-    }
-
     const existing = await this.databaseService.query<{ id: string }>(
       `
-        SELECT id
-        FROM users
+        SELECT id FROM users
         WHERE phone = $1 OR email = $2 OR (nickname IS NOT NULL AND nickname = $3)
         LIMIT 1
       `,
@@ -69,7 +99,7 @@ export class AuthController {
     const id = randomUUID();
     const salt = randomBytes(16).toString('hex');
     const passwordHash = hashPassword(password, salt);
-    const displayName = nickname || phone || email || '新用户';
+    const displayName = nickname || phone;
 
     await this.databaseService.query(
       `
@@ -86,86 +116,41 @@ export class AuthController {
         )
       `,
       [
-        id,
-        phone,
-        email,
-        passwordHash,
-        salt,
-        displayName,
-        avatarUrl,
-        coverUrl,
-        city,
-        bio,
-        petName,
-        petBreed,
-        petGender,
-        petBirthday,
+        id, phone, email, passwordHash, salt, displayName,
+        avatarUrl, coverUrl, city, bio,
+        petName, petBreed, petGender, petBirthday,
       ],
     );
 
-    return {
-      id,
-      phone,
-      email,
+    const user: UserRow = {
+      id, phone, email,
       nickname: displayName,
-      avatarUrl,
-      coverUrl,
-      city,
-      bio,
-      petName,
-      petBreed,
-      petGender,
-      petBirthday,
+      avatar_url: avatarUrl,
+      cover_url: coverUrl,
+      city, bio,
+      pet_name: petName,
+      pet_breed: petBreed,
+      pet_gender: petGender,
+      pet_birthday: petBirthday,
     };
+
+    const token = await this.signToken(user);
+    return { user: toPublicUser(user), token };
   }
 
   @Post('login')
-  async login(
-    @Body()
-    body: {
-      identifier?: string;
-      password?: string;
-    },
-  ) {
-    const identifier = body.identifier?.trim() || '';
-    const password = body.password?.trim() || '';
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  async login(@Body() body: LoginDto) {
+    const identifier = body.identifier.trim();
 
-    if (!identifier || !password) {
-      throw new BadRequestException('请输入账号与密码');
-    }
-
-    const rows = await this.databaseService.query<{
-      id: string;
-      phone: string | null;
-      email: string | null;
-      password_hash: string;
-      password_salt: string;
-      nickname: string | null;
-      avatar_url: string | null;
-      cover_url: string | null;
-      city: string | null;
-      bio: string | null;
-      pet_name: string | null;
-      pet_breed: string | null;
-      pet_gender: string | null;
-      pet_birthday: string | null;
-    }>(
+    const rows = await this.databaseService.query<
+      UserRow & { password_hash: string; password_salt: string }
+    >(
       `
         SELECT
-          id,
-          phone,
-          email,
-          password_hash,
-          password_salt,
-          nickname,
-          avatar_url,
-          cover_url,
-          city,
-          bio,
-          pet_name,
-          pet_breed,
-          pet_gender,
-          pet_birthday
+          id, phone, email, password_hash, password_salt,
+          nickname, avatar_url, cover_url, city, bio,
+          pet_name, pet_breed, pet_gender, pet_birthday
         FROM users
         WHERE phone = $1 OR email = $1 OR nickname = $1
         LIMIT 1
@@ -178,8 +163,8 @@ export class AuthController {
       throw new UnauthorizedException('账号或密码错误');
     }
 
-    const hash = hashPassword(password, user.password_salt);
-    if (hash !== user.password_hash) {
+    const hash = hashPassword(body.password, user.password_salt);
+    if (!safeEqual(hash, user.password_hash)) {
       throw new UnauthorizedException('账号或密码错误');
     }
 
@@ -188,62 +173,20 @@ export class AuthController {
       [user.id],
     );
 
-    return {
-      id: user.id,
-      phone: user.phone,
-      email: user.email,
-      nickname: user.nickname,
-      avatarUrl: user.avatar_url,
-      coverUrl: user.cover_url,
-      city: user.city,
-      bio: user.bio,
-      petName: user.pet_name,
-      petBreed: user.pet_breed,
-      petGender: user.pet_gender,
-      petBirthday: user.pet_birthday,
-    };
+    const token = await this.signToken(user);
+    return { user: toPublicUser(user), token };
   }
 
   @Post('one-click')
-  async oneClick(
-    @Body()
-    body: {
-      phone?: string;
-    },
-  ) {
-    const phone = body.phone?.trim() || '';
-    if (!phone) {
-      throw new BadRequestException('请提供手机号');
-    }
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  async oneClick(@Body() body: OneClickDto) {
+    const phone = body.phone.trim();
 
-    const rows = await this.databaseService.query<{
-      id: string;
-      phone: string | null;
-      email: string | null;
-      nickname: string | null;
-      avatar_url: string | null;
-      cover_url: string | null;
-      city: string | null;
-      bio: string | null;
-      pet_name: string | null;
-      pet_breed: string | null;
-      pet_gender: string | null;
-      pet_birthday: string | null;
-    }>(
+    const rows = await this.databaseService.query<UserRow>(
       `
         SELECT
-          id,
-          phone,
-          email,
-          nickname,
-          avatar_url,
-          cover_url,
-          city,
-          bio,
-          pet_name,
-          pet_breed,
-          pet_gender,
-          pet_birthday
+          id, phone, email, nickname, avatar_url, cover_url, city, bio,
+          pet_name, pet_breed, pet_gender, pet_birthday
         FROM users
         WHERE phone = $1
         LIMIT 1
@@ -253,20 +196,12 @@ export class AuthController {
 
     const existing = rows[0];
     if (existing) {
-      return {
-        id: existing.id,
-        phone: existing.phone,
-        email: existing.email,
-        nickname: existing.nickname,
-        avatarUrl: existing.avatar_url,
-        coverUrl: existing.cover_url,
-        city: existing.city,
-        bio: existing.bio,
-        petName: existing.pet_name,
-        petBreed: existing.pet_breed,
-        petGender: existing.pet_gender,
-        petBirthday: existing.pet_birthday,
-      };
+      await this.databaseService.query(
+        'UPDATE users SET last_login_at = NOW(), updated_at = NOW() WHERE id = $1',
+        [existing.id],
+      );
+      const token = await this.signToken(existing);
+      return { user: toPublicUser(existing), token };
     }
 
     const id = randomUUID();
@@ -283,8 +218,8 @@ export class AuthController {
           pet_name, pet_breed, pet_gender, pet_birthday,
           created_at, updated_at, last_login_at
         ) VALUES (
-          $1, $2, NULL, $3, $4,
-          $5, NULL, NULL, NULL, NULL,
+          $1, $2, NULL, $3, $4, $5,
+          NULL, NULL, NULL, NULL,
           NULL, NULL, NULL, NULL,
           NOW(), NOW(), NOW()
         )
@@ -292,19 +227,16 @@ export class AuthController {
       [id, phone, passwordHash, salt, displayName],
     );
 
-    return {
-      id,
-      phone,
-      email: null,
+    const user: UserRow = {
+      id, phone, email: null,
       nickname: displayName,
-      avatarUrl: null,
-      coverUrl: null,
-      city: null,
-      bio: null,
-      petName: null,
-      petBreed: null,
-      petGender: null,
-      petBirthday: null,
+      avatar_url: null, cover_url: null,
+      city: null, bio: null,
+      pet_name: null, pet_breed: null,
+      pet_gender: null, pet_birthday: null,
     };
+
+    const token = await this.signToken(user);
+    return { user: toPublicUser(user), token };
   }
 }

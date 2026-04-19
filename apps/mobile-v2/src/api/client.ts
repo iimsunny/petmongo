@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { getAuthToken, onUnauthorized } from '@/store/sessionStore';
 
 type Extra = { apiBaseUrl?: string };
 
@@ -9,12 +10,10 @@ const resolveBaseUrl = (): string => {
   if (envUrl) return envUrl;
   if (extra.apiBaseUrl) return extra.apiBaseUrl;
 
-  // Web 环境下默认走当前域名的 :3000
   if (typeof window !== 'undefined') {
     return 'http://localhost:3000';
   }
 
-  // 手机/模拟器的兜底地址；上线时由 app.config.ts 的 extra.apiBaseUrl 覆盖
   return 'http://localhost:3000';
 };
 
@@ -44,25 +43,77 @@ export const resolveMediaUrl = (value?: string | null): string | null => {
   return value.startsWith('/') ? `${API_BASE_URL}${encodeURI(value)}` : value;
 };
 
-type RequestOptions = RequestInit & { parseJson?: boolean };
+type RequestOptions = RequestInit & {
+  parseJson?: boolean;
+  /** 设为 true 则不自动附加 Authorization 头（登录/注册接口用）。 */
+  skipAuth?: boolean;
+};
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly payload?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+const extractErrorMessage = async (response: Response): Promise<string> => {
+  try {
+    const text = await response.text();
+    if (!text) return `HTTP ${response.status}`;
+    try {
+      const parsed = JSON.parse(text) as {
+        message?: string | string[];
+        error?: string;
+      };
+      if (Array.isArray(parsed.message)) return parsed.message.join('；');
+      if (typeof parsed.message === 'string') return parsed.message;
+      if (parsed.error) return parsed.error;
+    } catch {
+      return text;
+    }
+    return `HTTP ${response.status}`;
+  } catch {
+    return `HTTP ${response.status}`;
+  }
+};
 
 export const request = async <T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> => {
-  const { parseJson = true, headers, ...rest } = options;
+  const { parseJson = true, skipAuth, headers, ...rest } = options;
   const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
-  const response = await fetch(url, {
-    ...rest,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(headers ?? {}),
-    },
-  });
+
+  const finalHeaders: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(headers as Record<string, string> | undefined),
+  };
+
+  if (!skipAuth) {
+    const token = getAuthToken();
+    if (token) {
+      finalHeaders['Authorization'] = `Bearer ${token}`;
+    }
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, { ...rest, headers: finalHeaders });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new ApiError(0, `网络异常：${msg}`);
+  }
 
   if (!response.ok) {
-    const text = await response.text().catch(() => '');
-    throw new Error(text || `HTTP ${response.status}`);
+    const message = await extractErrorMessage(response);
+    if (response.status === 401 && !skipAuth) {
+      await onUnauthorized();
+    }
+    throw new ApiError(response.status, message);
   }
 
   if (!parseJson) {

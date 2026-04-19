@@ -2,18 +2,23 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   NotFoundException,
   Param,
   Patch,
 } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
+import { Public } from '../common/decorators/public.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import type { AuthUser } from '../common/decorators/current-user.decorator';
 
 @Controller('api/users')
 export class UsersController {
   constructor(private readonly databaseService: DatabaseService) {}
 
   @Get(':id')
+  @Public()
   async getUser(@Param('id') id: string) {
     const rows = await this.databaseService.query<{
       id: string;
@@ -83,6 +88,7 @@ export class UsersController {
   @Patch(':id')
   async updateUser(
     @Param('id') id: string,
+    @CurrentUser() currentUser: AuthUser,
     @Body()
     body: {
       nickname?: string;
@@ -96,6 +102,9 @@ export class UsersController {
       petBirthday?: string;
     },
   ) {
+    if (currentUser.id !== id) {
+      throw new ForbiddenException('只能修改自己的资料');
+    }
     const updates: Record<string, string | null> = {};
     if (typeof body.nickname === 'string') {
       updates.nickname = body.nickname.trim() || null;

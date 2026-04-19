@@ -1,10 +1,11 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool } from 'pg';
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
   private readonly pool: Pool;
+  private readonly logger = new Logger(DatabaseService.name);
 
   constructor(private readonly configService: ConfigService) {
     const connectionString =
@@ -12,9 +13,13 @@ export class DatabaseService implements OnModuleDestroy {
       'postgres://petmongo:petmongo_pwd@localhost:5432/petmongo';
 
     const sanitized = connectionString.replace(/:\/\/([^:]+):[^@]*@/, '://$1:****@');
-    console.log('[petmongo] DATABASE_URL =', sanitized);
+    this.logger.log(`connecting to ${sanitized}`);
 
     this.pool = new Pool({ connectionString });
+
+    this.pool.on('error', (err) => {
+      this.logger.error(`PG pool error: ${err.message}`, err.stack);
+    });
   }
 
   async query<T = unknown>(text: string, params?: unknown[]): Promise<T[]> {

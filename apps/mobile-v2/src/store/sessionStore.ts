@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@/types/models';
 
 const USER_KEY = 'petmongo.user';
+const TOKEN_KEY = 'petmongo.token';
 
 const storage = {
   async get(key: string): Promise<string | null> {
@@ -44,28 +45,45 @@ const storage = {
 
 type SessionState = {
   user: User | null;
+  token: string | null;
   hydrated: boolean;
+  setSession: (payload: { user: User; token: string }) => Promise<void>;
   setUser: (user: User | null) => Promise<void>;
   hydrate: () => Promise<void>;
   logout: () => Promise<void>;
 };
 
-export const useSessionStore = create<SessionState>((set) => ({
+export const useSessionStore = create<SessionState>((set, get) => ({
   user: null,
+  token: null,
   hydrated: false,
+  async setSession({ user, token }) {
+    set({ user, token });
+    await storage.set(USER_KEY, JSON.stringify(user));
+    await storage.set(TOKEN_KEY, token);
+  },
   async setUser(user) {
     set({ user });
     if (user) {
       await storage.set(USER_KEY, JSON.stringify(user));
     } else {
       await storage.remove(USER_KEY);
+      await storage.remove(TOKEN_KEY);
+      set({ token: null });
     }
   },
   async hydrate() {
-    const raw = await storage.get(USER_KEY);
-    if (raw) {
+    const [rawUser, token] = await Promise.all([
+      storage.get(USER_KEY),
+      storage.get(TOKEN_KEY),
+    ]);
+    if (rawUser && token) {
       try {
-        set({ user: JSON.parse(raw) as User, hydrated: true });
+        set({
+          user: JSON.parse(rawUser) as User,
+          token,
+          hydrated: true,
+        });
         return;
       } catch {
         // fall through
@@ -75,6 +93,12 @@ export const useSessionStore = create<SessionState>((set) => ({
   },
   async logout() {
     await storage.remove(USER_KEY);
-    set({ user: null });
+    await storage.remove(TOKEN_KEY);
+    set({ user: null, token: null });
   },
 }));
+
+export const getAuthToken = (): string | null => useSessionStore.getState().token;
+export const onUnauthorized = async () => {
+  await useSessionStore.getState().logout();
+};
