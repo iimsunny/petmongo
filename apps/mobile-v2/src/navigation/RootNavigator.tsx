@@ -1,0 +1,30 @@
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { TabNavigator } from './TabNavigator';
+import { AuthScreen } from '@/screens/AuthScreen';
+import { ResourceDetailScreen } from '@/screens/ResourceDetailScreen';
+import type { RootStackParamList } from './types';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+export const RootNavigator = () => (
+  <NavigationContainer>
+    <Stack.Navigator>
+      <Stack.Screen
+        name="Tabs"
+        component={TabNavigator}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Auth"
+        component={AuthScreen}
+        options={{ title: '登录', presentation: 'modal' }}
+      />
+      <Stack.Screen
+        name="ResourceDetail"
+        component={ResourceDetailScreen}
+        options={{ title: '资源详情' }}
+      />
+    </Stack.Navigator>
+  </NavigationContainer>
+);

@@ -1,0 +1,76 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+build/
+.next/
+.turbo/
+web-build/
+
+# Expo
+.expo/
+.expo-shared/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Env files (NEVER commit real secrets)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Test / coverage
+coverage/
+*.lcov
+.nyc_output/
+
+# Runtime
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# TypeScript incremental
+*.tsbuildinfo
+
+# Misc
+.cache/
+tmp/
+temp/
+
+# Project-specific artifacts that shouldn't ship
+/vedio&picture/
+/assets/
+Petmongo_Project_Plan_FULL.pdf
+_extract_pdf_text*.txt
+_extract_pdf_text.py
+_clean_pdf_text.py
+crop_image.py
+copy_filled_paw.js
+copy_image.js
+
+# Uploaded media (should live in OSS in production)
+apps/backend/public/media/*
+!apps/backend/public/media/.gitkeep
