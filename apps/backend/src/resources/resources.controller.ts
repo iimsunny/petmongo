@@ -1,6 +1,8 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { Public } from '../common/decorators/public.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import type { AuthUser } from '../common/decorators/current-user.decorator';
 
 @Controller('api/resources')
 export class ResourcesController {
@@ -89,6 +91,7 @@ export class ResourcesController {
 
   @Post()
   async createResource(
+    @CurrentUser() currentUser: AuthUser,
     @Body()
     body: {
       name: string;
@@ -98,13 +101,13 @@ export class ResourcesController {
       safetyNote?: string;
       bestTime?: string;
       coverUrl?: string;
-      submitterId?: string;
     },
   ) {
-    const { name, category, city, locationHint, safetyNote, bestTime, coverUrl, submitterId } = body;
+    const { name, category, city, locationHint, safetyNote, bestTime, coverUrl } = body;
+    const submitterId = currentUser.id;
 
     if (!name || !category || !city) {
-      throw new Error('Missing required fields: name, category, city');
+      throw new BadRequestException('name、category、city 为必填字段');
     }
 
     // 获取或创建城市
@@ -128,7 +131,7 @@ export class ResourcesController {
     );
 
     if (categoryRow.length === 0) {
-      throw new Error(`Category "${category}" not found`);
+      throw new BadRequestException(`分类 "${category}" 不存在`);
     }
 
     // 创建资源（状态为pending，等待审核）

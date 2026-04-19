@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { TabNavigator } from './TabNavigator';
 import { AuthScreen } from '@/screens/AuthScreen';
 import { ResourceDetailScreen } from '@/screens/ResourceDetailScreen';
+import { ProfileEditScreen } from '@/screens/ProfileEditScreen';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -24,6 +25,11 @@ export const RootNavigator = () => (
         name="ResourceDetail"
         component={ResourceDetailScreen}
         options={{ title: '资源详情' }}
+      />
+      <Stack.Screen
+        name="ProfileEdit"
+        component={ProfileEditScreen}
+        options={{ title: '编辑资料', presentation: 'modal', headerShown: false }}
       />
     </Stack.Navigator>
   </NavigationContainer>

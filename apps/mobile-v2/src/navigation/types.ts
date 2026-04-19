@@ -4,6 +4,7 @@ export type RootStackParamList = {
   Tabs: undefined;
   Auth: undefined;
   ResourceDetail: { resource: Resource };
+  ProfileEdit: undefined;
 };
 
 export type TabParamList = {
