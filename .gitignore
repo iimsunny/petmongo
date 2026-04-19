@@ -63,13 +63,8 @@ temp/
 # Project-specific artifacts that shouldn't ship
 /vedio&picture/
 /assets/
-Petmongo_Project_Plan_FULL.pdf
-_extract_pdf_text*.txt
-_extract_pdf_text.py
-_clean_pdf_text.py
-crop_image.py
-copy_filled_paw.js
-copy_image.js
+/README.txt
+/Petmongo_Project_Plan_FULL.pdf
 
 # Uploaded media (should live in OSS in production)
 apps/backend/public/media/*
