@@ -1,4 +1,4 @@
-import type { Resource } from '@/types/models';
+import type { Resource, ResourceDetail } from '@/types/models';
 import { buildUrl, request } from './client';
 
 export const fetchResources = async (params: {
@@ -7,6 +7,12 @@ export const fetchResources = async (params: {
 } = {}): Promise<Resource[]> => {
   const url = buildUrl('/api/resources', params);
   return request<Resource[]>(url);
+};
+
+export const fetchResourceById = async (
+  id: string,
+): Promise<ResourceDetail> => {
+  return request<ResourceDetail>(`/api/resources/${id}`);
 };
 
 export const createResource = async (payload: {

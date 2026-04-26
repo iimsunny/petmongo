@@ -16,10 +16,19 @@ import { ResourceCard } from '@/components/ResourceCard';
 import { CategoryChip } from '@/components/CategoryChip';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useCityStore } from '@/store/cityStore';
+import type { CompositeScreenProps } from '@react-navigation/native';
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { RootStackParamList, TabParamList } from '@/navigation/types';
+
+type Props = CompositeScreenProps<
+  BottomTabScreenProps<TabParamList, 'Home'>,
+  NativeStackScreenProps<RootStackParamList>
+>;
 
 const CATEGORIES = ['全部', '草坪', '咖啡馆', '餐厅', '公园', '宠物医院'] as const;
 
-export const HomeScreen = () => {
+export const HomeScreen = ({ navigation }: Props) => {
   const city = useCityStore((s) => s.city);
   const [category, setCategory] = useState<string>('全部');
   const [items, setItems] = useState<Resource[]>([]);
@@ -97,7 +106,18 @@ export const HomeScreen = () => {
             <Text style={styles.emptyText}>暂无资源，换个分类试试～</Text>
           </View>
         ) : (
-          items.map((item) => <ResourceCard key={item.id} item={item} />)
+          items.map((item) => (
+            <ResourceCard
+              key={item.id}
+              item={item}
+              onPress={(r) =>
+                navigation.navigate('ResourceDetail', {
+                  id: r.id,
+                  initial: r,
+                })
+              }
+            />
+          ))
         )}
       </ScrollView>
     </SafeAreaView>

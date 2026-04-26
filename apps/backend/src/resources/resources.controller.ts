@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  NotFoundException,
+  Param,
   Post,
   Query,
 } from '@nestjs/common';
@@ -94,6 +96,118 @@ export class ResourcesController {
       coverUrl: row.cover_url,
       media: row.media || [],
     }));
+  }
+
+  @Get(':id')
+  @Public()
+  async getResource(@Param('id') id: string) {
+    const rows = await this.databaseService.query<{
+      id: string;
+      name: string;
+      category: string;
+      city: string;
+      cover_url: string | null;
+      location_hint: string | null;
+      safety_note: string | null;
+      best_time: string | null;
+      verified: boolean;
+      status: string;
+      created_at: string;
+      tags: string[];
+      media: Array<{
+        id: string;
+        type: string;
+        url: string;
+        thumbUrl: string | null;
+        sortOrder: number;
+      }>;
+      submitter_id: string | null;
+      submitter_nickname: string | null;
+      submitter_avatar_url: string | null;
+    }>(
+      `
+        SELECT
+          r.id,
+          r.name,
+          c.name AS category,
+          ci.name AS city,
+          r.cover_url,
+          r.location_hint,
+          r.safety_note,
+          r.best_time,
+          r.verified,
+          r.status,
+          r.created_at,
+          COALESCE(array_remove(array_agg(DISTINCT t.name), NULL), '{}') AS tags,
+          COALESCE(
+            json_agg(
+              DISTINCT jsonb_build_object(
+                'id', m.id,
+                'type', m.type,
+                'url', m.url,
+                'thumbUrl', m.thumb_url,
+                'sortOrder', m.sort_order
+              )
+            ) FILTER (WHERE m.id IS NOT NULL),
+            '[]'
+          ) AS media,
+          sub.submitter_id AS submitter_id,
+          u.nickname AS submitter_nickname,
+          u.avatar_url AS submitter_avatar_url
+        FROM resources r
+        JOIN categories c ON r.category_id = c.id
+        JOIN cities ci ON r.city_id = ci.id
+        LEFT JOIN resource_tags rt ON rt.resource_id = r.id
+        LEFT JOIN tags t ON t.id = rt.tag_id
+        LEFT JOIN media_assets m ON m.resource_id = r.id
+        LEFT JOIN LATERAL (
+          SELECT submitter_id
+          FROM submissions
+          WHERE resource_id = r.id
+          ORDER BY created_at ASC
+          LIMIT 1
+        ) sub ON TRUE
+        LEFT JOIN users u ON u.id = sub.submitter_id
+        WHERE r.id = $1 AND r.status != 'rejected'
+        GROUP BY r.id, c.name, ci.name, sub.submitter_id, u.nickname, u.avatar_url
+        LIMIT 1
+      `,
+      [id],
+    );
+
+    if (rows.length === 0) {
+      throw new NotFoundException('资源不存在或已下线');
+    }
+
+    const row = rows[0];
+    if (!row) {
+      throw new NotFoundException('资源不存在或已下线');
+    }
+    const media = (row.media || [])
+      .slice()
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+
+    return {
+      id: row.id,
+      title: row.name,
+      category: row.category,
+      city: row.city,
+      tags: row.tags || [],
+      safety: row.safety_note,
+      bestTime: row.best_time,
+      locationHint: row.location_hint,
+      verified: row.verified,
+      coverUrl: row.cover_url,
+      createdAt: row.created_at,
+      media,
+      submitter: row.submitter_id
+        ? {
+            id: row.submitter_id,
+            nickname: row.submitter_nickname,
+            avatarUrl: row.submitter_avatar_url,
+          }
+        : null,
+    };
   }
 
   @Post()

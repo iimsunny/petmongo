@@ -24,7 +24,7 @@ export const RootNavigator = () => (
       <Stack.Screen
         name="ResourceDetail"
         component={ResourceDetailScreen}
-        options={{ title: '资源详情' }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="ProfileEdit"

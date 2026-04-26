@@ -20,6 +20,15 @@ export type Resource = {
   media: MediaAsset[];
 };
 
+export type ResourceDetail = Resource & {
+  createdAt: string;
+  submitter: {
+    id: string;
+    nickname: string | null;
+    avatarUrl: string | null;
+  } | null;
+};
+
 export type DiscoverPost = {
   id: string;
   title: string;
