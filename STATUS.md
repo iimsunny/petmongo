@@ -8,7 +8,7 @@
 
 ## 1. 一句话结论
 
-后端生产化 + 移动端 v2 主流程闭环（含本地图片上传、资源详情、我的发布/提交、收藏）。**下一步做后端单测（G）或者直接进入部署上线（H）**。
+后端生产化 + 移动端 v2 主流程闭环 + 关键路径单测覆盖。**下一步进入部署上线（H）**。
 
 ---
 
@@ -56,6 +56,15 @@
 - 提交者卡 + 待审核提示
 - 下拉刷新
 
+### G. 后端单元测试（关键路径）
+- jest + `@nestjs/testing`，所有 spec 在 `apps/backend/src/**/*.spec.ts`
+- 覆盖：`AuthController`（register / login / one-click，含密码哈希、错误情况）
+- `ResourcesController`（list / detail / 创建：城市新建、分类不存在、必填校验）
+- `FavoritesController`（添加 / 删除 / 列表，含参数校验）
+- `MeController`（我的发布 / 我的提交，含状态过滤）
+- 共 **29 个测试** 全绿；CI 中作为 backend job 的强校验步骤
+- 全部用 mock `DatabaseService.query`，不依赖真实 PG（CI 也能跑）
+
 ### F. 我的发布 / 提交 / 收藏
 - 数据库迁移：`discover_posts.author_id` + 新建 `favorites` 表（`(user_id, target_type, target_id)` 唯一）
 - 后端：`/api/me/posts`、`/api/me/resources`、`/api/me/favorites`、`POST/DELETE /api/favorites`
@@ -68,7 +77,6 @@
 
 ## 3. 下一步（按顺序）
 
-### G. 后端单测（auth / resources 关键路径）
 ### H. 部署上线
 - 服务器（轻量应用服务器 2c4g 起）
 - 托管 Postgres（RDS / 自建）
@@ -118,7 +126,8 @@ npm run start
 ## 5. 仓库 commit 简史（按时间倒序，部分）
 
 ```
-F        feat(me,favorites): my posts/resources/favorites + favorite button
+G        test(backend): unit tests for auth / resources / favorites / me
+362679e  feat(me,favorites): my posts/resources/favorites + favorite buttons
 7357fb6  feat(resources): full resource detail page in mobile-v2
 596bdca  feat(uploads): local image upload with replaceable storage abstraction
 0546b3d  fix(backend,ci): resolve lint/build errors exposed by CI

@@ -28,7 +28,7 @@ jobs:
       - name: Build
         run: npm run build
       - name: Unit tests
-        run: npm test -- --passWithNoTests
+        run: npm test -- --ci
 
   mobile:
     name: Mobile (type-check)
