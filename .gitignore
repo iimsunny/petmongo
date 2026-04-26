@@ -69,3 +69,6 @@ temp/
 # Uploaded media (should live in OSS in production)
 apps/backend/public/media/*
 !apps/backend/public/media/.gitkeep
+
+# tmp commit msg
+.commit-msg.tmp

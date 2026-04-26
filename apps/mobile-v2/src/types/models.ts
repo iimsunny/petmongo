@@ -17,7 +17,10 @@ export type Resource = {
   locationHint?: string | null;
   verified: boolean;
   coverUrl?: string | null;
-  media: MediaAsset[];
+  media?: MediaAsset[];
+  favorited?: boolean;
+  status?: string;
+  submittedAt?: string;
 };
 
 export type ResourceDetail = Resource & {
@@ -42,6 +45,7 @@ export type DiscoverPost = {
   postType: 'image' | 'video' | string;
   likes: number;
   createdAt: string;
+  favorited?: boolean;
 };
 
 export type User = {

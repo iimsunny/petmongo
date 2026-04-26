@@ -116,6 +116,12 @@ export const HomeScreen = ({ navigation }: Props) => {
                   initial: r,
                 })
               }
+              onFavoriteChange={(id, fav) =>
+                setItems((prev) =>
+                  prev.map((x) => (x.id === id ? { ...x, favorited: fav } : x)),
+                )
+              }
+              onRequireAuth={() => navigation.navigate('Auth')}
             />
           ))
         )}

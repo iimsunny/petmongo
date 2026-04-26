@@ -1,6 +1,6 @@
 # Pétmongo 项目进度交接单
 
-> 最后更新：2026-04-19
+> 最后更新：2026-04-26
 > 远程仓库：https://github.com/iimsunny/petmongo（Private）
 > 本地路径：`c:\Users\Administrator\Desktop\petmongo`
 
@@ -8,7 +8,7 @@
 
 ## 1. 一句话结论
 
-后端生产化 + 移动端 v2 核心 4 屏已完成，**下一步做 OSS 图片上传（D 阶段）**，然后就可以部署 demo。
+后端生产化 + 移动端 v2 主流程闭环（含本地图片上传、资源详情、我的发布/提交、收藏）。**下一步做后端单测（G）或者直接进入部署上线（H）**。
 
 ---
 
@@ -36,34 +36,38 @@
 | 屏 | 状态 |
 |---|---|
 | 登录/注册/一键登录 | ✅ |
-| Home（首页 / 发现） | ✅ |
-| Discover（2 列瀑布 + 筛选） | ✅ |
-| Publish（双模发布 + 表单校验） | ✅ |
-| Profile + Edit | ✅ |
-| 资源详情 | ⚪ 未迁 |
-| 收藏/评论 | ⚪ 未迁 |
+| Home（首页 + 收藏心心） | ✅ |
+| Discover（2 列瀑布 + 收藏心心） | ✅ |
+| Publish（双模发布 + 图片选择上传） | ✅ |
+| Profile + Edit（含头像/封面上传） | ✅ |
+| 资源详情（相册 / 复制位置 / 收藏 / 提交者卡） | ✅ |
+| Profile 三段：我的帖 / 我提交的 / 我的收藏 | ✅ |
+| 评论 | ⚪ 未做 |
+
+### D′. 本地图片上传（替代 OSS 一期）
+- 后端：`POST /api/uploads/image`，本地落到 `public/media/<yyyy>/<mm>/<subdir>/<uuid>.<ext>`，`ServeStaticModule` 静态托管
+- 抽象 `StorageProvider` 接口 + `LocalStorageProvider` 实现，未来切 OSS 只需替换 Provider，API 契约不变
+- 前端 `ImagePickerField` 通用组件，平台兼容（web fetch blob / native FormData）
+
+### E. 资源详情页（v2）
+- 顶栏自定义返回 + 收藏按钮
+- 相册（多图横滑）/ 单图 / 占位
+- 位置提示（web 一键复制）/ 安全提示 / 推荐时段
+- 提交者卡 + 待审核提示
+- 下拉刷新
+
+### F. 我的发布 / 提交 / 收藏
+- 数据库迁移：`discover_posts.author_id` + 新建 `favorites` 表（`(user_id, target_type, target_id)` 唯一）
+- 后端：`/api/me/posts`、`/api/me/resources`、`/api/me/favorites`、`POST/DELETE /api/favorites`
+- list / detail（resources、discover_posts）登录态下返回 `favorited` 字段
+- `JwtAuthGuard` 在 `@Public` 路由下也尝试解析 token（成功附带 user，失败放行）
+- 前端：`FavoriteButton` 共享组件 + 三个面板 tab + 卡片右上角心心
+- 端到端 smoke 已验证（POST/DELETE 收藏、list/detail 的 `favorited` 字段、`/me/*` 三个接口均 OK）
 
 ---
 
 ## 3. 下一步（按顺序）
 
-### D. 阿里云 OSS 图片上传（下次首选）
-**为什么**：Publish 现在让用户手填封面 URL，体验断裂；头像/封面也没法传。
-
-**需要你准备**：
-1. 阿里云 RAM 子账号（**不要主账号**）
-2. 只给这一个 Bucket 的 read/write 自定义策略
-3. 提供给我：
-   - `OSS_REGION`（如 `oss-cn-shanghai`）
-   - `OSS_BUCKET`
-   - `OSS_ACCESS_KEY_ID`
-   - `OSS_ACCESS_KEY_SECRET`
-   - `OSS_PUBLIC_HOST`（可选，CDN 域名）
-
-**技术方案**：后端 STS 临时凭证 + 客户端直传 OSS + `expo-image-picker` 选图 + 上传成功后回填 URL 到表单。
-
-### E. 资源详情页迁到 v2
-### F. 收藏 / 评论 / 已发布列表
 ### G. 后端单测（auth / resources 关键路径）
 ### H. 部署上线
 - 服务器（轻量应用服务器 2c4g 起）
@@ -111,14 +115,17 @@ npm run start
 
 ---
 
-## 5. 仓库 commit 简史（当前在 main）
+## 5. 仓库 commit 简史（按时间倒序，部分）
 
 ```
-0546b3d fix(backend,ci): resolve lint/build errors exposed by CI
-4566fd3 chore: repo cleanup + restructure docs/database
-ac196c7 feat(mobile-v2,backend): migrate Discover/Publish/Profile screens
-ae3a4b3 feat(backend): production-grade auth + validation + health + throttling
-2525241 init: monorepo scaffolding + mobile-v2 skeleton + docker infra
+F        feat(me,favorites): my posts/resources/favorites + favorite button
+7357fb6  feat(resources): full resource detail page in mobile-v2
+596bdca  feat(uploads): local image upload with replaceable storage abstraction
+0546b3d  fix(backend,ci): resolve lint/build errors exposed by CI
+4566fd3  chore: repo cleanup + restructure docs/database
+ac196c7  feat(mobile-v2,backend): migrate Discover/Publish/Profile screens
+ae3a4b3  feat(backend): production-grade auth + validation + health + throttling
+2525241  init: monorepo scaffolding + mobile-v2 skeleton + docker infra
 ```
 
 ---

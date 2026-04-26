@@ -84,6 +84,7 @@ CREATE TABLE media_assets (
 CREATE TABLE discover_posts (
   id UUID PRIMARY KEY,
   title VARCHAR(160) NOT NULL,
+  author_id UUID REFERENCES users(id) ON DELETE SET NULL,
   author_name VARCHAR(64) NOT NULL,
   author_avatar_url TEXT,
   cover_url TEXT,
@@ -95,3 +96,21 @@ CREATE TABLE discover_posts (
   likes INT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX discover_posts_author_idx
+  ON discover_posts (author_id, created_at DESC);
+
+CREATE TABLE favorites (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type VARCHAR(16) NOT NULL CHECK (target_type IN ('resource', 'post')),
+  target_id UUID NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, target_type, target_id)
+);
+
+CREATE INDEX favorites_user_idx
+  ON favorites (user_id, created_at DESC);
+
+CREATE INDEX favorites_target_idx
+  ON favorites (target_type, target_id);

@@ -18,10 +18,12 @@ export class DiscoverController {
   @Get()
   @Public()
   async listDiscoverPosts(
+    @CurrentUser() currentUser: AuthUser | undefined,
     @Query('category') category?: string,
     @Query('city') city?: string,
     @Query('q') q?: string,
   ) {
+    const userId = currentUser?.id ?? null;
     const rows = await this.databaseService.query<{
       id: string;
       title: string;
@@ -35,37 +37,44 @@ export class DiscoverController {
       tags: string[] | null;
       post_type: string;
       created_at: string;
+      favorited: boolean;
     }>(
       `
         SELECT
-          id,
-          title,
-          author_name,
-          author_avatar_url,
-          cover_url,
-          media_url,
-          category,
-          city,
-          likes,
-          tags,
-          post_type,
-          created_at
-        FROM discover_posts
-        WHERE ($1::text IS NULL OR category = $1)
-          AND ($2::text IS NULL OR city = $2)
+          p.id,
+          p.title,
+          p.author_name,
+          p.author_avatar_url,
+          p.cover_url,
+          p.media_url,
+          p.category,
+          p.city,
+          p.likes,
+          p.tags,
+          p.post_type,
+          p.created_at,
+          ($4::uuid IS NOT NULL AND EXISTS (
+            SELECT 1 FROM favorites f
+            WHERE f.user_id = $4::uuid
+              AND f.target_type = 'post'
+              AND f.target_id = p.id
+          )) AS favorited
+        FROM discover_posts p
+        WHERE ($1::text IS NULL OR p.category = $1)
+          AND ($2::text IS NULL OR p.city = $2)
           AND (
             $3::text IS NULL OR
-            title ILIKE '%' || $3 || '%' OR
-            author_name ILIKE '%' || $3 || '%' OR
+            p.title ILIKE '%' || $3 || '%' OR
+            p.author_name ILIKE '%' || $3 || '%' OR
             EXISTS (
               SELECT 1
-              FROM unnest(COALESCE(tags, '{}'::text[])) AS tag
+              FROM unnest(COALESCE(p.tags, '{}'::text[])) AS tag
               WHERE tag ILIKE '%' || $3 || '%'
             )
           )
-        ORDER BY created_at DESC
+        ORDER BY p.created_at DESC
       `,
-      [category || null, city || null, q || null],
+      [category || null, city || null, q || null, userId],
     );
 
     return rows.map((row) => ({
@@ -81,6 +90,7 @@ export class DiscoverController {
       tags: row.tags || [],
       postType: row.post_type,
       createdAt: row.created_at,
+      favorited: !!row.favorited,
     }));
   }
 
@@ -140,6 +150,7 @@ export class DiscoverController {
         INSERT INTO discover_posts (
           id,
           title,
+          author_id,
           author_name,
           author_avatar_url,
           cover_url,
@@ -158,13 +169,15 @@ export class DiscoverController {
           $5,
           $6,
           $7,
-          COALESCE($8::text[], '{}'::text[]),
-          COALESCE($9, 'image')
+          $8,
+          COALESCE($9::text[], '{}'::text[]),
+          COALESCE($10, 'image')
         )
         RETURNING id
       `,
       [
         title,
+        currentUser.id,
         authorName,
         avatarFromUser || null,
         coverUrl || null,

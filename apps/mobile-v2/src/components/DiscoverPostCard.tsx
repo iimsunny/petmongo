@@ -3,13 +3,23 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { resolveMediaUrl } from '@/api/client';
 import type { DiscoverPost } from '@/types/models';
+import { FavoriteButton } from './FavoriteButton';
 
 type Props = {
   item: DiscoverPost;
   onPress?: (item: DiscoverPost) => void;
+  onFavoriteChange?: (id: string, favorited: boolean) => void;
+  onRequireAuth?: () => void;
+  showFavorite?: boolean;
 };
 
-export const DiscoverPostCard = ({ item, onPress }: Props) => {
+export const DiscoverPostCard = ({
+  item,
+  onPress,
+  onFavoriteChange,
+  onRequireAuth,
+  showFavorite = true,
+}: Props) => {
   const cover = resolveMediaUrl(item.coverUrl ?? item.mediaUrl ?? null);
   const avatar = resolveMediaUrl(item.authorAvatarUrl ?? null);
 
@@ -18,13 +28,27 @@ export const DiscoverPostCard = ({ item, onPress }: Props) => {
       onPress={onPress ? () => onPress(item) : undefined}
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
     >
-      {cover ? (
-        <Image source={{ uri: cover }} style={styles.cover} />
-      ) : (
-        <View style={[styles.cover, styles.coverPlaceholder]}>
-          <Text style={styles.coverPlaceholderText}>暂无封面</Text>
-        </View>
-      )}
+      <View style={styles.coverWrap}>
+        {cover ? (
+          <Image source={{ uri: cover }} style={styles.cover} />
+        ) : (
+          <View style={[styles.cover, styles.coverPlaceholder]}>
+            <Text style={styles.coverPlaceholderText}>暂无封面</Text>
+          </View>
+        )}
+        {showFavorite && (
+          <View style={styles.favWrap}>
+            <FavoriteButton
+              targetType="post"
+              targetId={item.id}
+              favorited={!!item.favorited}
+              size="sm"
+              onChange={(v) => onFavoriteChange?.(item.id, v)}
+              onRequireAuth={onRequireAuth}
+            />
+          </View>
+        )}
+      </View>
 
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={2}>
@@ -75,12 +99,20 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     overflow: 'hidden',
   },
+  coverWrap: {
+    position: 'relative',
+  },
   cover: {
     width: '100%',
     aspectRatio: 3 / 4,
     backgroundColor: '#f0f0f0',
     borderBottomWidth: 2,
     borderBottomColor: colors.borderStrong,
+  },
+  favWrap: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
   },
   coverPlaceholder: { alignItems: 'center', justifyContent: 'center' },
   coverPlaceholderText: { color: '#666', fontWeight: '700', fontSize: 12 },

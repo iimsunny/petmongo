@@ -17,10 +17,19 @@ import { DiscoverPostCard } from '@/components/DiscoverPostCard';
 import { fetchDiscoverPosts } from '@/api/discoverApi';
 import type { DiscoverPost } from '@/types/models';
 import { useCityStore } from '@/store/cityStore';
+import type { CompositeScreenProps } from '@react-navigation/native';
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { RootStackParamList, TabParamList } from '@/navigation/types';
+
+type Props = CompositeScreenProps<
+  BottomTabScreenProps<TabParamList, 'Discover'>,
+  NativeStackScreenProps<RootStackParamList>
+>;
 
 const CATEGORIES = ['推荐', '草坪', '遛狗', '萌宠', 'vlog', '科普'] as const;
 
-export const DiscoverScreen = () => {
+export const DiscoverScreen = ({ navigation }: Props) => {
   const city = useCityStore((s) => s.city);
   const [category, setCategory] = useState<string>('推荐');
   const [keyword, setKeyword] = useState('');
@@ -117,7 +126,16 @@ export const DiscoverScreen = () => {
         ) : (
           <View style={styles.grid}>
             {items.map((item) => (
-              <DiscoverPostCard key={item.id} item={item} />
+              <DiscoverPostCard
+                key={item.id}
+                item={item}
+                onFavoriteChange={(id, fav) =>
+                  setItems((prev) =>
+                    prev.map((x) => (x.id === id ? { ...x, favorited: fav } : x)),
+                  )
+                }
+                onRequireAuth={() => navigation.navigate('Auth')}
+              />
             ))}
           </View>
         )}

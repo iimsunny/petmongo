@@ -20,9 +20,11 @@ export class ResourcesController {
   @Get()
   @Public()
   async listResources(
+    @CurrentUser() currentUser: AuthUser | undefined,
     @Query('city') city?: string,
     @Query('category') category?: string,
   ) {
+    const userId = currentUser?.id ?? null;
     const rows = await this.databaseService.query<{
       id: string;
       name: string;
@@ -35,6 +37,7 @@ export class ResourcesController {
       verified: boolean;
       status: string;
       tags: string[];
+      favorited: boolean;
       media: Array<{
         id: string;
         type: string;
@@ -56,6 +59,12 @@ export class ResourcesController {
           r.verified,
           r.status,
           COALESCE(array_remove(array_agg(t.name), NULL), '{}') AS tags,
+          ($3::uuid IS NOT NULL AND EXISTS (
+            SELECT 1 FROM favorites f
+            WHERE f.user_id = $3::uuid
+              AND f.target_type = 'resource'
+              AND f.target_id = r.id
+          )) AS favorited,
           COALESCE(
             json_agg(
               DISTINCT jsonb_build_object(
@@ -80,7 +89,7 @@ export class ResourcesController {
         GROUP BY r.id, c.name, ci.name
         ORDER BY r.created_at DESC
       `,
-      [city || null, category || null],
+      [city || null, category || null, userId],
     );
 
     return rows.map((row) => ({
@@ -95,12 +104,17 @@ export class ResourcesController {
       verified: row.verified,
       coverUrl: row.cover_url,
       media: row.media || [],
+      favorited: !!row.favorited,
     }));
   }
 
   @Get(':id')
   @Public()
-  async getResource(@Param('id') id: string) {
+  async getResource(
+    @Param('id') id: string,
+    @CurrentUser() currentUser: AuthUser | undefined,
+  ) {
+    const userId = currentUser?.id ?? null;
     const rows = await this.databaseService.query<{
       id: string;
       name: string;
@@ -114,6 +128,7 @@ export class ResourcesController {
       status: string;
       created_at: string;
       tags: string[];
+      favorited: boolean;
       media: Array<{
         id: string;
         type: string;
@@ -139,6 +154,12 @@ export class ResourcesController {
           r.status,
           r.created_at,
           COALESCE(array_remove(array_agg(DISTINCT t.name), NULL), '{}') AS tags,
+          ($2::uuid IS NOT NULL AND EXISTS (
+            SELECT 1 FROM favorites f
+            WHERE f.user_id = $2::uuid
+              AND f.target_type = 'resource'
+              AND f.target_id = r.id
+          )) AS favorited,
           COALESCE(
             json_agg(
               DISTINCT jsonb_build_object(
@@ -172,7 +193,7 @@ export class ResourcesController {
         GROUP BY r.id, c.name, ci.name, sub.submitter_id, u.nickname, u.avatar_url
         LIMIT 1
       `,
-      [id],
+      [id, userId],
     );
 
     if (rows.length === 0) {
@@ -200,6 +221,7 @@ export class ResourcesController {
       coverUrl: row.cover_url,
       createdAt: row.created_at,
       media,
+      favorited: !!row.favorited,
       submitter: row.submitter_id
         ? {
             id: row.submitter_id,

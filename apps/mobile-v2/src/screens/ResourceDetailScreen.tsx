@@ -20,6 +20,7 @@ import { fetchResourceById } from '@/api/resourceApi';
 import type { ResourceDetail } from '@/types/models';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@/navigation/types';
+import { FavoriteButton } from '@/components/FavoriteButton';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ResourceDetail'>;
 
@@ -107,7 +108,10 @@ export const ResourceDetailScreen = ({ route, navigation }: Props) => {
   if (!detail && loading) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <TopBar onBack={() => navigation.goBack()} title="资源详情" />
+        <TopBar
+          onBack={() => navigation.goBack()}
+          title="资源详情"
+        />
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />
         </View>
@@ -118,7 +122,10 @@ export const ResourceDetailScreen = ({ route, navigation }: Props) => {
   if (!detail) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <TopBar onBack={() => navigation.goBack()} title="资源详情" />
+        <TopBar
+          onBack={() => navigation.goBack()}
+          title="资源详情"
+        />
         <View style={styles.center}>
           <Text style={styles.errorText}>{error ?? '资源不存在'}</Text>
           <Pressable style={styles.retryBtn} onPress={() => void load()}>
@@ -129,10 +136,9 @@ export const ResourceDetailScreen = ({ route, navigation }: Props) => {
     );
   }
 
+  const mediaList = detail.media ?? [];
   const heroUrl = resolveMediaUrl(
-    detail.media.find((m) => m.type === 'image')?.url ??
-      detail.coverUrl ??
-      null,
+    mediaList.find((m) => m.type === 'image')?.url ?? detail.coverUrl ?? null,
   );
 
   // 用于横滑相册（去重 + 优先）
@@ -143,7 +149,7 @@ export const ResourceDetailScreen = ({ route, navigation }: Props) => {
       if (r && !list.includes(r)) list.push(r);
     };
     push(detail.coverUrl);
-    detail.media.forEach((m) => push(m.url));
+    mediaList.forEach((m) => push(m.url));
     return list;
   })();
 
@@ -159,7 +165,22 @@ export const ResourceDetailScreen = ({ route, navigation }: Props) => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <TopBar onBack={() => navigation.goBack()} title={detail.title} />
+      <TopBar
+        onBack={() => navigation.goBack()}
+        title={detail.title}
+        rightSlot={
+          <FavoriteButton
+            targetType="resource"
+            targetId={detail.id}
+            favorited={!!detail.favorited}
+            size="md"
+            onChange={(v) =>
+              setDetail((prev) => (prev ? { ...prev, favorited: v } : prev))
+            }
+            onRequireAuth={() => navigation.navigate('Auth')}
+          />
+        }
+      />
 
       <ScrollView
         style={{ flex: 1 }}
@@ -290,9 +311,11 @@ export const ResourceDetailScreen = ({ route, navigation }: Props) => {
 const TopBar = ({
   onBack,
   title,
+  rightSlot,
 }: {
   onBack: () => void;
   title: string;
+  rightSlot?: React.ReactNode;
 }) => (
   <View style={styles.topBar}>
     <Pressable
@@ -305,7 +328,7 @@ const TopBar = ({
     <Text style={styles.topBarTitle} numberOfLines={1}>
       {title}
     </Text>
-    <View style={styles.backBtnSpacer} />
+    <View style={styles.topBarRight}>{rightSlot}</View>
   </View>
 );
 
@@ -382,7 +405,11 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderStrong,
   },
   backBtn: { paddingVertical: 4, paddingRight: spacing.sm, minWidth: 64 },
-  backBtnSpacer: { minWidth: 64 },
+  topBarRight: {
+    minWidth: 64,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
   backText: { fontSize: 15, fontWeight: '900', color: colors.textPrimary },
   topBarTitle: {
     flex: 1,

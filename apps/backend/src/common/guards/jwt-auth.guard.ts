@@ -28,12 +28,29 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) return true;
 
     const req = context
       .switchToHttp()
       .getRequest<Request & { user?: AuthUser }>();
     const token = this.extractToken(req);
+
+    // 公开接口：尝试解析 token，但失败/缺失都放行（用于读取登录态附加信息）
+    if (isPublic) {
+      if (token) {
+        try {
+          const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
+          req.user = {
+            id: payload.sub,
+            phone: payload.phone ?? null,
+            email: payload.email ?? null,
+          };
+        } catch {
+          // ignore
+        }
+      }
+      return true;
+    }
+
     if (!token) {
       throw new UnauthorizedException('未登录或令牌缺失');
     }

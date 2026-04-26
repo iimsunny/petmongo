@@ -3,16 +3,38 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { resolveMediaUrl } from '@/api/client';
 import type { Resource } from '@/types/models';
+import { FavoriteButton } from './FavoriteButton';
 
 type Props = {
   item: Resource;
   onPress?: (item: Resource) => void;
+  onFavoriteChange?: (id: string, favorited: boolean) => void;
+  onRequireAuth?: () => void;
+  showFavorite?: boolean;
+  /** 显示我提交时的状态徽章（pending/approved 等） */
+  showStatus?: boolean;
 };
 
-export const ResourceCard = ({ item, onPress }: Props) => {
-  const cover = item.media.find((m) => m.type === 'image');
+const STATUS_LABELS: Record<string, string> = {
+  pending: '审核中',
+  approved: '已通过',
+  rejected: '已拒绝',
+};
+
+export const ResourceCard = ({
+  item,
+  onPress,
+  onFavoriteChange,
+  onRequireAuth,
+  showFavorite = true,
+  showStatus = false,
+}: Props) => {
+  const media = item.media ?? [];
+  const cover = media.find((m) => m.type === 'image');
   const coverUrl = resolveMediaUrl(cover?.url ?? item.coverUrl ?? null);
   const tags = item.tags ?? [];
+  const statusLabel =
+    showStatus && item.status ? STATUS_LABELS[item.status] ?? item.status : null;
 
   return (
     <Pressable
@@ -25,6 +47,18 @@ export const ResourceCard = ({ item, onPress }: Props) => {
         ) : (
           <View style={styles.coverPlaceholder}>
             <Text style={styles.coverPlaceholderText}>暂无图片</Text>
+          </View>
+        )}
+        {showFavorite && (
+          <View style={styles.favWrap}>
+            <FavoriteButton
+              targetType="resource"
+              targetId={item.id}
+              favorited={!!item.favorited}
+              size="md"
+              onChange={(v) => onFavoriteChange?.(item.id, v)}
+              onRequireAuth={onRequireAuth}
+            />
           </View>
         )}
       </View>
@@ -46,6 +80,7 @@ export const ResourceCard = ({ item, onPress }: Props) => {
 
         <Text style={styles.subtitle}>
           {item.category} · {item.city}
+          {statusLabel ? ` · ${statusLabel}` : ''}
         </Text>
 
         {tags.length > 0 && (
@@ -88,10 +123,16 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderStrong,
     overflow: 'hidden',
     backgroundColor: '#f0f0f0',
+    position: 'relative',
   },
   coverImage: { width: '100%', height: '100%' },
   coverPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   coverPlaceholderText: { color: '#666', fontWeight: '700', fontSize: 12 },
+  favWrap: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+  },
   content: { padding: spacing.lg, gap: spacing.md },
   headerRow: {
     flexDirection: 'row',
