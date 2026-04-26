@@ -13,6 +13,7 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { useSessionStore } from '@/store/sessionStore';
 import { updateUser } from '@/api/usersApi';
+import { ImagePickerField } from '@/components/ImagePickerField';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@/navigation/types';
 
@@ -88,6 +89,29 @@ export const ProfileEditScreen = ({ navigation }: Props) => {
 
       <ScrollView contentContainerStyle={styles.content}>
         <Section title="基本信息">
+          <View style={styles.avatarRow}>
+            <View style={{ width: 96 }}>
+              <Text style={styles.fieldLabel}>头像</Text>
+              <ImagePickerField
+                value={avatarUrl}
+                onChange={(url) => setAvatarUrl(url ?? '')}
+                label="头像"
+                shape="circle"
+                aspect={[1, 1]}
+                size={96}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.fieldLabel}>封面</Text>
+              <ImagePickerField
+                value={coverUrl}
+                onChange={(url) => setCoverUrl(url ?? '')}
+                label="封面"
+                shape="square"
+                aspect={[16, 9]}
+              />
+            </View>
+          </View>
           <LabeledInput label="昵称" value={nickname} onChange={setNickname} maxLength={30} />
           <LabeledInput label="城市" value={city} onChange={setCity} maxLength={20} />
           <LabeledInput
@@ -96,20 +120,6 @@ export const ProfileEditScreen = ({ navigation }: Props) => {
             onChange={setBio}
             multiline
             maxLength={200}
-          />
-          <LabeledInput
-            label="头像 URL"
-            value={avatarUrl}
-            onChange={setAvatarUrl}
-            autoCap="none"
-            placeholder="https://..."
-          />
-          <LabeledInput
-            label="封面 URL"
-            value={coverUrl}
-            onChange={setCoverUrl}
-            autoCap="none"
-            placeholder="https://..."
           />
         </Section>
 
@@ -256,6 +266,12 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
   chipTextActive: { color: '#fff' },
+
+  avatarRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'flex-start',
+  },
 
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   error: {

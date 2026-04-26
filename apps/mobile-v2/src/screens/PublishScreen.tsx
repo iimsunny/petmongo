@@ -15,6 +15,7 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { CategoryChip } from '@/components/CategoryChip';
+import { ImagePickerField } from '@/components/ImagePickerField';
 import { createDiscoverPost } from '@/api/discoverApi';
 import { createResource } from '@/api/resourceApi';
 import { useSessionStore } from '@/store/sessionStore';
@@ -254,18 +255,14 @@ export const PublishScreen = ({ navigation }: Props) => {
           </>
         )}
 
-        <Field
-          label="封面图片 URL"
-          hint="OSS 上传能力即将上线；当前可贴一个可访问的图片链接"
-        >
-          <TextInput
-            style={styles.input}
+        <Field label="封面图片" hint="点击选择本地图片，自动上传">
+          <ImagePickerField
             value={coverUrl}
-            onChangeText={setCoverUrl}
-            placeholder="https://..."
-            placeholderTextColor={colors.textSecondary}
-            autoCapitalize="none"
-            autoCorrect={false}
+            onChange={(url) => setCoverUrl(url ?? '')}
+            label="选择封面"
+            shape="square"
+            aspect={[16, 9]}
+            allowsEditing
           />
         </Field>
 

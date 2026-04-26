@@ -15,6 +15,7 @@ import { DiscoverController } from './discover/discover.controller';
 import { AuthController } from './auth/auth.controller';
 import { UsersController } from './users/users.controller';
 import { HealthController } from './health/health.controller';
+import { UploadsModule } from './uploads/uploads.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
@@ -48,6 +49,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
       }),
     }),
     DatabaseModule,
+    UploadsModule,
   ],
   controllers: [
     AppController,
