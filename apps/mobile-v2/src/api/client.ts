@@ -120,5 +120,14 @@ export const request = async <T>(
     return undefined as T;
   }
 
-  return (await response.json()) as T;
+  // 204 No Content 或空 body：不能 JSON.parse（点赞/取消赞/关注/删评论等）
+  const raw = await response.text();
+  if (!raw.trim()) {
+    return undefined as T;
+  }
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new ApiError(response.status, '响应不是有效的 JSON');
+  }
 };

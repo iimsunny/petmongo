@@ -19,7 +19,11 @@ export class UsersController {
 
   @Get(':id')
   @Public()
-  async getUser(@Param('id') id: string) {
+  async getUser(
+    @Param('id') id: string,
+    @CurrentUser() currentUser?: AuthUser,
+  ) {
+    const viewerId = currentUser?.id ?? null;
     const rows = await this.databaseService.query<{
       id: string;
       phone: string | null;
@@ -36,6 +40,7 @@ export class UsersController {
       following_count: number;
       followers_count: number;
       likes_received_count: number;
+      followed_by_me: boolean;
     }>(
       `
         SELECT
@@ -53,12 +58,16 @@ export class UsersController {
           pet_birthday,
           following_count,
           followers_count,
-          likes_received_count
+          likes_received_count,
+          ($2::uuid IS NOT NULL AND $2::uuid <> id AND EXISTS (
+            SELECT 1 FROM follows f
+            WHERE f.follower_id = $2::uuid AND f.following_id = id
+          )) AS followed_by_me
         FROM users
         WHERE id = $1
         LIMIT 1
       `,
-      [id],
+      [id, viewerId],
     );
 
     const user = rows[0];
@@ -82,6 +91,7 @@ export class UsersController {
       followingCount: user.following_count,
       followersCount: user.followers_count,
       likesReceivedCount: user.likes_received_count,
+      followedByMe: !!user.followed_by_me,
     };
   }
 

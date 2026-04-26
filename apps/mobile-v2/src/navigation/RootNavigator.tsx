@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { TabNavigator } from './TabNavigator';
 import { AuthScreen } from '@/screens/AuthScreen';
 import { ResourceDetailScreen } from '@/screens/ResourceDetailScreen';
+import { PostDetailScreen } from '@/screens/PostDetailScreen';
 import { ProfileEditScreen } from '@/screens/ProfileEditScreen';
 import type { RootStackParamList } from './types';
 
@@ -24,6 +25,11 @@ export const RootNavigator = () => (
       <Stack.Screen
         name="ResourceDetail"
         component={ResourceDetailScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="PostDetail"
+        component={PostDetailScreen}
         options={{ headerShown: false }}
       />
       <Stack.Screen

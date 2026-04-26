@@ -17,6 +17,8 @@ export type LocalImage = {
   fileName?: string;
 };
 
+export type LocalVideo = LocalImage;
+
 const guessMime = (uri: string, hint?: string): string => {
   if (hint) return hint;
   const lower = uri.toLowerCase();
@@ -95,6 +97,71 @@ export const uploadImage = async (
     if (response.status === 401) {
       await onUnauthorized();
     }
+    throw new ApiError(response.status, message);
+  }
+
+  return (await response.json()) as UploadedImage;
+};
+
+const guessVideoMime = (uri: string, hint?: string): string => {
+  if (hint) return hint;
+  const lower = uri.toLowerCase();
+  if (lower.endsWith('.mov')) return 'video/quicktime';
+  if (lower.endsWith('.webm')) return 'video/webm';
+  return 'video/mp4';
+};
+
+export const uploadVideo = async (
+  video: LocalVideo,
+): Promise<UploadedImage> => {
+  const mime = guessVideoMime(video.uri, video.mimeType);
+  const ext = mime.split('/')[1] === 'quicktime' ? 'mov' : mime.split('/')[1] ?? 'mp4';
+  const name = video.fileName ?? `upload-${Date.now()}.${ext}`;
+
+  const form = new FormData();
+  if (Platform.OS === 'web') {
+    const res = await fetch(video.uri);
+    const blob = await res.blob();
+    form.append('file', blob, name);
+  } else {
+    form.append('file', {
+      uri: video.uri,
+      name,
+      type: mime,
+    } as unknown as Blob);
+  }
+
+  const headers: Record<string, string> = {};
+  const token = getAuthToken();
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/uploads/video`, {
+      method: 'POST',
+      headers,
+      body: form,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new ApiError(0, `上传失败：${msg}`);
+  }
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    let message = `视频上传失败 (HTTP ${response.status})`;
+    try {
+      const parsed = JSON.parse(text) as {
+        message?: string | string[];
+        error?: string;
+      };
+      if (Array.isArray(parsed.message)) message = parsed.message.join('；');
+      else if (parsed.message) message = parsed.message;
+      else if (parsed.error) message = parsed.error;
+    } catch {
+      if (text) message = text;
+    }
+    if (response.status === 401) await onUnauthorized();
     throw new ApiError(response.status, message);
   }
 

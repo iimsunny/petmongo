@@ -1,4 +1,4 @@
-import type { DiscoverPost } from '@/types/models';
+import type { DiscoverPost, PostType } from '@/types/models';
 import { buildUrl, request } from './client';
 
 export const fetchDiscoverPosts = async (params: {
@@ -8,23 +8,28 @@ export const fetchDiscoverPosts = async (params: {
 } = {}): Promise<DiscoverPost[]> => {
   const normalized = {
     ...params,
-    category: params.category && params.category !== '推荐' ? params.category : undefined,
+    category:
+      params.category && params.category !== '推荐' ? params.category : undefined,
   };
   const url = buildUrl('/api/discover', normalized);
   return request<DiscoverPost[]>(url);
 };
 
-export const createDiscoverPost = async (payload: {
+export type CreateDiscoverPostPayload = {
   title: string;
-  body?: string;
   category: string;
-  tags?: string[];
+  postType: PostType;
+  imageUrls?: string[];
+  videoUrl?: string | null;
+  body?: string | null;
+  coverUrl?: string | null;
   city?: string;
-  postType?: 'image' | 'video';
-  coverUrl?: string;
-  mediaUrl?: string;
-  authorId?: string;
-}): Promise<DiscoverPost> => {
+  tags?: string[];
+};
+
+export const createDiscoverPost = async (
+  payload: CreateDiscoverPostPayload,
+): Promise<{ id: string; message: string }> => {
   return request('/api/discover', {
     method: 'POST',
     body: JSON.stringify(payload),

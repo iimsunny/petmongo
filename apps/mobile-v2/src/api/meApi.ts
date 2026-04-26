@@ -1,8 +1,20 @@
-import type { Resource, DiscoverPost } from '@/types/models';
+import type { Resource, DiscoverPost, UserBrief } from '@/types/models';
 import { buildUrl, request } from './client';
 
 export const fetchMyPosts = async (): Promise<DiscoverPost[]> => {
   return request<DiscoverPost[]>('/api/me/posts');
+};
+
+export const fetchMyLikes = async (): Promise<DiscoverPost[]> => {
+  return request<DiscoverPost[]>('/api/me/likes');
+};
+
+export const fetchMyFollowing = async (): Promise<UserBrief[]> => {
+  return request<UserBrief[]>('/api/me/following');
+};
+
+export const fetchMyFollowers = async (): Promise<UserBrief[]> => {
+  return request<UserBrief[]>('/api/me/followers');
 };
 
 export const fetchMyResources = async (params: {

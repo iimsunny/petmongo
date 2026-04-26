@@ -5,6 +5,8 @@ import type { User } from '@/types/models';
 
 const USER_KEY = 'petmongo.user';
 const TOKEN_KEY = 'petmongo.token';
+/** SecureStore 在部分机型上偶发读不到时，用 AsyncStorage 镜像兜底 */
+const backupKey = (k: string) => `${k}.backup`;
 
 const storage = {
   async get(key: string): Promise<string | null> {
@@ -14,6 +16,8 @@ const storage = {
       }
       const secure = await SecureStore.getItemAsync(key);
       if (secure) return secure;
+      const backup = await AsyncStorage.getItem(backupKey(key));
+      if (backup) return backup;
       return AsyncStorage.getItem(key);
     } catch {
       return null;
@@ -26,6 +30,7 @@ const storage = {
         return;
       }
       await SecureStore.setItemAsync(key, value);
+      await AsyncStorage.setItem(backupKey(key), value);
     } catch {
       await AsyncStorage.setItem(key, value);
     }
@@ -40,6 +45,7 @@ const storage = {
     } catch {
       await AsyncStorage.removeItem(key);
     }
+    await AsyncStorage.removeItem(backupKey(key));
   },
 };
 

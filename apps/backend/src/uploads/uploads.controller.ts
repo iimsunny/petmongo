@@ -17,6 +17,7 @@ import { STORAGE_PROVIDER } from './storage.types';
 import type { StorageProvider } from './storage.types';
 
 const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -24,6 +25,9 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
   'image/gif': 'gif',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/webm': 'webm',
 };
 
 @Controller('api/uploads')
@@ -70,6 +74,42 @@ export class UploadsController {
       mimeType: file.mimetype,
       ext,
       subdir: 'user',
+    });
+    return result;
+  }
+
+  /**
+   * 单视频上传：multipart/form-data，字段名 `file`，限 100MB，仅 mp4/mov/webm
+   */
+  @Post('video')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_VIDEO_BYTES } }),
+  )
+  async uploadVideo(
+    @CurrentUser() user: AuthUser | undefined,
+    @UploadedFile(
+      new ParseFilePipe({
+        fileIsRequired: true,
+        validators: [
+          new MaxFileSizeValidator({
+            maxSize: MAX_VIDEO_BYTES,
+            message: '视频不能超过 100MB',
+          }),
+          new FileTypeValidator({
+            fileType: /^video\/(mp4|quicktime|webm)$/,
+          }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+  ) {
+    if (!user) throw new BadRequestException('未登录');
+    const ext = MIME_TO_EXT[file.mimetype] ?? guessExt(file.originalname);
+    const result = await this.storage.save(file.buffer, {
+      mimeType: file.mimetype,
+      ext,
+      subdir: 'user/video',
     });
     return result;
   }

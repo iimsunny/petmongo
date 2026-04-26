@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -33,6 +33,10 @@ export const FavoriteButton = ({
   const [loading, setLoading] = useState(false);
   const [local, setLocal] = useState(favorited);
   const token = useSessionStore((s) => s.token);
+
+  useEffect(() => {
+    setLocal(favorited);
+  }, [favorited]);
 
   const dim = size === 'sm' ? 28 : size === 'lg' ? 40 : 34;
   const iconSize = size === 'sm' ? 14 : size === 'lg' ? 20 : 18;
@@ -70,7 +74,7 @@ export const FavoriteButton = ({
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={local ? '#fff' : colors.primary} />
+        <ActivityIndicator size="small" color={local ? GOLD : '#999'} />
       ) : (
         <Text
           style={[
@@ -79,12 +83,14 @@ export const FavoriteButton = ({
             local ? styles.iconActive : styles.iconIdle,
           ]}
         >
-          {local ? '♥' : '♡'}
+          {local ? '★' : '☆'}
         </Text>
       )}
     </Pressable>
   );
 };
+
+const GOLD = '#f5a623';
 
 const styles = StyleSheet.create({
   btn: {
@@ -95,12 +101,13 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
   },
   btnActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: '#fff8e6',
+    borderColor: GOLD,
   },
   icon: {
     fontWeight: '900',
     lineHeight: 22,
   },
-  iconIdle: { color: colors.primary },
-  iconActive: { color: '#fff' },
+  iconIdle: { color: '#999' },
+  iconActive: { color: GOLD },
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,11 +15,14 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { CategoryChip } from '@/components/CategoryChip';
-import { ImagePickerField } from '@/components/ImagePickerField';
+import { MultiImagePicker } from '@/components/MultiImagePicker';
+import { VideoPickerField } from '@/components/VideoPickerField';
 import { createDiscoverPost } from '@/api/discoverApi';
+import { fetchPostDetail, updatePost } from '@/api/postsApi';
 import { createResource } from '@/api/resourceApi';
 import { useSessionStore } from '@/store/sessionStore';
 import { useCityStore } from '@/store/cityStore';
+import type { PostType } from '@/types/models';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -43,6 +46,12 @@ const RESOURCE_CATEGORIES: readonly string[] = [
 const DEFAULT_POST_CATEGORY = POST_CATEGORIES[0]!;
 const DEFAULT_RESOURCE_CATEGORY = RESOURCE_CATEGORIES[0]!;
 
+const POST_TYPES: { key: PostType; label: string }[] = [
+  { key: 'image', label: '图文' },
+  { key: 'video', label: '视频' },
+  { key: 'text', label: '文字' },
+];
+
 const notify = (title: string, message?: string) => {
   if (Platform.OS === 'web') {
     // eslint-disable-next-line no-alert
@@ -52,21 +61,63 @@ const notify = (title: string, message?: string) => {
   }
 };
 
-export const PublishScreen = ({ navigation }: Props) => {
+export const PublishScreen = ({ navigation, route }: Props) => {
   const user = useSessionStore((s) => s.user);
   const city = useCityStore((s) => s.city);
+  const editPostId = route.params?.editPostId;
 
   const [mode, setMode] = useState<Mode>('post');
+  const [postType, setPostType] = useState<PostType>('image');
   const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [category, setCategory] = useState<string>(DEFAULT_POST_CATEGORY);
   const [cityInput, setCityInput] = useState(city);
   const [tagsText, setTagsText] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
+  /** 提交资源时的图集（与发帖图片状态分离，避免切换模式串数据） */
+  const [resourceImageUrls, setResourceImageUrls] = useState<string[]>([]);
   const [locationHint, setLocationHint] = useState('');
   const [safetyNote, setSafetyNote] = useState('');
   const [bestTime, setBestTime] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+
+  const loadPostForEdit = useCallback(async (id: string) => {
+    setEditLoading(true);
+    setError(null);
+    try {
+      const d = await fetchPostDetail(id);
+      if (d.authorId !== useSessionStore.getState().user?.id) {
+        setError('只能编辑自己的帖子');
+        navigation.setParams({ editPostId: undefined });
+        return;
+      }
+      setMode('post');
+      const pt = d.postType;
+      setPostType(
+        pt === 'text' || pt === 'image' || pt === 'video' ? pt : 'image',
+      );
+      setTitle(d.title);
+      setBody(d.body ?? '');
+      setCategory(d.category);
+      setCityInput(d.city ?? city);
+      setTagsText((d.tags ?? []).join(', '));
+      setImageUrls(d.imageUrls ?? []);
+      setVideoUrl(d.videoUrl ?? null);
+      setCoverUrl(d.coverUrl ?? '');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载帖子失败');
+    } finally {
+      setEditLoading(false);
+    }
+  }, [city, navigation]);
+
+  useEffect(() => {
+    if (editPostId) void loadPostForEdit(editPostId);
+  }, [editPostId, loadPostForEdit]);
 
   if (!user) {
     return (
@@ -91,16 +142,35 @@ export const PublishScreen = ({ navigation }: Props) => {
   const categories = mode === 'post' ? POST_CATEGORIES : RESOURCE_CATEGORIES;
 
   const switchMode = (next: Mode) => {
+    if (editPostId) return;
     if (next === mode) return;
+    if (next === 'resource') {
+      setImageUrls([]);
+      setVideoUrl(null);
+    } else {
+      setResourceImageUrls([]);
+      setCoverUrl('');
+    }
     setMode(next);
     setCategory(next === 'post' ? DEFAULT_POST_CATEGORY : DEFAULT_RESOURCE_CATEGORY);
     setError(null);
   };
 
+  const switchPostType = (next: PostType) => {
+    if (editPostId) return;
+    if (next === postType) return;
+    setPostType(next);
+    setError(null);
+  };
+
   const resetForm = () => {
     setTitle('');
+    setBody('');
+    setImageUrls([]);
+    setVideoUrl(null);
     setTagsText('');
     setCoverUrl('');
+    setResourceImageUrls([]);
     setLocationHint('');
     setSafetyNote('');
     setBestTime('');
@@ -112,9 +182,24 @@ export const PublishScreen = ({ navigation }: Props) => {
       setError(mode === 'post' ? '请填写标题' : '请填写资源名');
       return;
     }
-    if (!cityInput.trim()) {
-      setError('请填写所在城市');
-      return;
+    if (mode === 'post') {
+      if (postType === 'image' && imageUrls.length === 0) {
+        setError('图文帖至少上传 1 张图片');
+        return;
+      }
+      if (postType === 'video' && !videoUrl) {
+        setError('请选择并上传视频');
+        return;
+      }
+      if (postType === 'text' && !body.trim()) {
+        setError('文字帖正文不能为空');
+        return;
+      }
+    } else {
+      if (!cityInput.trim()) {
+        setError('请填写所在城市');
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -125,14 +210,32 @@ export const PublishScreen = ({ navigation }: Props) => {
           .map((t) => t.trim())
           .filter(Boolean)
           .slice(0, 10);
-        await createDiscoverPost({
-          title: title.trim(),
-          category,
-          city: cityInput.trim() || undefined,
-          tags,
-          coverUrl: coverUrl.trim() || undefined,
-        });
-        notify('发布成功', '你的分享已上线～');
+        if (editPostId) {
+          await updatePost(editPostId, {
+            title: title.trim(),
+            body: body.trim() || null,
+            category,
+            city: cityInput.trim() || null,
+            tags,
+            coverUrl: postType === 'video' ? coverUrl.trim() || null : undefined,
+            imageUrls: postType === 'image' ? imageUrls : undefined,
+          });
+          notify('已保存', '帖子已更新～');
+          navigation.setParams({ editPostId: undefined });
+        } else {
+          await createDiscoverPost({
+            title: title.trim(),
+            category,
+            city: cityInput.trim() || undefined,
+            tags,
+            postType,
+            imageUrls: postType === 'image' ? imageUrls : [],
+            videoUrl: postType === 'video' ? videoUrl : null,
+            body: postType === 'text' ? body.trim() : body.trim() || null,
+            coverUrl: coverUrl.trim() || null,
+          });
+          notify('发布成功', '你的分享已上线～');
+        }
       } else {
         await createResource({
           name: title.trim(),
@@ -155,7 +258,17 @@ export const PublishScreen = ({ navigation }: Props) => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <ScreenHeader title="发布" subtitle="分享 · 推荐 · 避坑" />
+      <ScreenHeader
+        title={editPostId ? '编辑帖子' : '发布'}
+        subtitle={editPostId ? '修改标题、正文与封面等' : '分享 · 推荐 · 避坑'}
+      />
+
+      {editLoading ? (
+        <View style={styles.editLoading}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={styles.editLoadingText}>加载中…</Text>
+        </View>
+      ) : null}
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.modeRow}>
@@ -171,6 +284,60 @@ export const PublishScreen = ({ navigation }: Props) => {
           />
         </View>
 
+        {mode === 'post' && (
+          <View style={styles.typeRow}>
+            {POST_TYPES.map((t) => (
+              <Pressable
+                key={t.key}
+                style={[
+                  styles.typeBtn,
+                  postType === t.key && styles.typeBtnActive,
+                ]}
+                onPress={() => switchPostType(t.key)}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    postType === t.key && styles.typeTextActive,
+                  ]}
+                >
+                  {t.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {mode === 'post' && postType === 'image' && (
+          <Field label="图片" required hint="可选 1-9 张">
+            <MultiImagePicker
+              value={imageUrls}
+              onChange={setImageUrls}
+              max={9}
+            />
+          </Field>
+        )}
+
+        {mode === 'post' && postType === 'video' && (
+          <Field
+            label="视频"
+            required
+            hint={
+              editPostId
+                ? '编辑时不能更换视频文件，可改封面与文案'
+                : '单个视频，建议 ≤ 60 秒；默认用首帧作封面，可改时刻或上传图片'
+            }
+          >
+            <VideoPickerField
+              locked={!!editPostId}
+              value={videoUrl}
+              onChange={setVideoUrl}
+              coverUrl={coverUrl || null}
+              onCoverChange={(u) => setCoverUrl(u ?? '')}
+            />
+          </Field>
+        )}
+
         <Field label={mode === 'post' ? '标题' : '资源名'} required>
           <TextInput
             style={styles.input}
@@ -181,6 +348,28 @@ export const PublishScreen = ({ navigation }: Props) => {
             maxLength={60}
           />
         </Field>
+
+        {mode === 'post' && (
+          <Field
+            label="正文"
+            required={postType === 'text'}
+            hint={postType === 'text' ? '至少几个字描述你的想法' : '可选，详细描述能让别人更有共鸣'}
+          >
+            <TextInput
+              style={[styles.input, styles.textarea]}
+              value={body}
+              onChangeText={setBody}
+              placeholder={
+                postType === 'text'
+                  ? '今天遇到了一件……'
+                  : '配文（可选）'
+              }
+              placeholderTextColor={colors.textSecondary}
+              multiline
+              maxLength={2000}
+            />
+          </Field>
+        )}
 
         <Field label="分类" required>
           <View style={styles.categoryRow}>
@@ -195,7 +384,7 @@ export const PublishScreen = ({ navigation }: Props) => {
           </View>
         </Field>
 
-        <Field label="城市" required>
+        <Field label="城市" required={mode === 'resource'}>
           <TextInput
             style={styles.input}
             value={cityInput}
@@ -255,16 +444,15 @@ export const PublishScreen = ({ navigation }: Props) => {
           </>
         )}
 
-        <Field label="封面图片" hint="点击选择本地图片，自动上传">
-          <ImagePickerField
-            value={coverUrl}
-            onChange={(url) => setCoverUrl(url ?? '')}
-            label="选择封面"
-            shape="square"
-            aspect={[16, 9]}
-            allowsEditing
-          />
-        </Field>
+        {mode === 'resource' && (
+          <Field label="图片" hint="最多 9 张，首张作为列表封面">
+            <MultiImagePicker
+              value={resourceImageUrls}
+              onChange={setResourceImageUrls}
+              max={9}
+            />
+          </Field>
+        )}
 
         {!!error && <Text style={styles.error}>{error}</Text>}
 
@@ -277,7 +465,11 @@ export const PublishScreen = ({ navigation }: Props) => {
             <ActivityIndicator color="#fff" />
           ) : (
             <Text style={styles.submitText}>
-              {mode === 'post' ? '发布帖子' : '提交资源（待审核）'}
+              {mode === 'post'
+                ? editPostId
+                  ? '保存修改'
+                  : '发布帖子'
+                : '提交资源（待审核）'}
             </Text>
           )}
         </Pressable>
@@ -328,6 +520,18 @@ const Field = ({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  editLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+  },
+  editLoadingText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textSecondary,
+  },
   content: {
     padding: spacing.xl,
     paddingBottom: spacing.xxxl * 2,
@@ -351,6 +555,26 @@ const styles = StyleSheet.create({
   modeBtnActive: { backgroundColor: colors.primary },
   modeText: { fontSize: 14, fontWeight: '800', color: colors.textSecondary },
   modeTextActive: { color: '#fff' },
+
+  typeRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  typeBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+  },
+  typeBtnActive: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
+  },
+  typeText: { fontSize: 13, fontWeight: '800', color: colors.textSecondary },
+  typeTextActive: { color: colors.primary },
 
   field: { gap: spacing.sm },
   fieldLabelRow: { flexDirection: 'row', alignItems: 'center' },

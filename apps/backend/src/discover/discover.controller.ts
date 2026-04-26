@@ -11,6 +11,24 @@ import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { AuthUser } from '../common/decorators/current-user.decorator';
 
+type PostType = 'text' | 'image' | 'video';
+
+const VALID_POST_TYPES: readonly PostType[] = ['text', 'image', 'video'];
+
+interface CreatePostBody {
+  title: string;
+  authorName?: string;
+  authorAvatarUrl?: string;
+  coverUrl?: string;
+  category: string;
+  city?: string;
+  tags?: string[];
+  postType: PostType;
+  imageUrls?: string[];
+  videoUrl?: string;
+  body?: string;
+}
+
 @Controller('api/discover')
 export class DiscoverController {
   constructor(private readonly databaseService: DatabaseService) {}
@@ -27,26 +45,33 @@ export class DiscoverController {
     const rows = await this.databaseService.query<{
       id: string;
       title: string;
+      author_id: string | null;
       author_name: string;
       author_avatar_url: string | null;
       cover_url: string | null;
-      media_url: string | null;
+      image_urls: string[] | null;
+      video_url: string | null;
+      body: string | null;
       category: string;
       city: string | null;
       likes: number;
       tags: string[] | null;
       post_type: string;
       created_at: string;
-      favorited: boolean;
+      liked: boolean;
+      comment_count: string;
     }>(
       `
         SELECT
           p.id,
           p.title,
+          p.author_id,
           p.author_name,
           p.author_avatar_url,
           p.cover_url,
-          p.media_url,
+          p.image_urls,
+          p.video_url,
+          p.body,
           p.category,
           p.city,
           p.likes,
@@ -54,11 +79,10 @@ export class DiscoverController {
           p.post_type,
           p.created_at,
           ($4::uuid IS NOT NULL AND EXISTS (
-            SELECT 1 FROM favorites f
-            WHERE f.user_id = $4::uuid
-              AND f.target_type = 'post'
-              AND f.target_id = p.id
-          )) AS favorited
+            SELECT 1 FROM post_likes pl
+            WHERE pl.user_id = $4::uuid AND pl.post_id = p.id
+          )) AS liked,
+          (SELECT COUNT(*) FROM post_comments c WHERE c.post_id = p.id) AS comment_count
         FROM discover_posts p
         WHERE ($1::text IS NULL OR p.category = $1)
           AND ($2::text IS NULL OR p.city = $2)
@@ -80,49 +104,77 @@ export class DiscoverController {
     return rows.map((row) => ({
       id: row.id,
       title: row.title,
+      authorId: row.author_id,
       authorName: row.author_name,
       authorAvatarUrl: row.author_avatar_url,
-      coverUrl: row.cover_url,
-      mediaUrl: row.media_url,
+      coverUrl: row.cover_url ?? deriveCover(row),
+      imageUrls: row.image_urls ?? [],
+      videoUrl: row.video_url,
+      body: row.body,
       category: row.category,
       city: row.city,
       likes: row.likes,
       tags: row.tags || [],
       postType: row.post_type,
       createdAt: row.created_at,
-      favorited: !!row.favorited,
+      liked: !!row.liked,
+      commentCount: Number(row.comment_count) || 0,
     }));
   }
 
   @Post()
   async createDiscoverPost(
     @CurrentUser() currentUser: AuthUser,
-    @Body()
-    body: {
-      title: string;
-      authorName?: string;
-      authorAvatarUrl?: string;
-      coverUrl?: string;
-      mediaUrl?: string;
-      category: string;
-      city?: string;
-      tags?: string[];
-      postType?: string;
-    },
+    @Body() body: CreatePostBody,
   ) {
     const {
       title,
       authorAvatarUrl,
       coverUrl,
-      mediaUrl,
       category,
       city,
       tags,
       postType,
+      imageUrls,
+      videoUrl,
+      body: postBody,
     } = body;
 
     if (!title || !category) {
       throw new BadRequestException('title、category 为必填字段');
+    }
+    if (!VALID_POST_TYPES.includes(postType)) {
+      throw new BadRequestException('postType 必须为 text / image / video');
+    }
+
+    const images = (imageUrls ?? []).filter((u): u is string => !!u);
+    const video = videoUrl?.trim() || null;
+    const text = postBody?.trim() || null;
+
+    if (postType === 'text') {
+      if (images.length > 0 || video) {
+        throw new BadRequestException('文字帖不允许带图片或视频');
+      }
+      if (!text) {
+        throw new BadRequestException('文字帖正文不能为空');
+      }
+    } else if (postType === 'image') {
+      if (images.length === 0) {
+        throw new BadRequestException('图文帖至少需要 1 张图片');
+      }
+      if (images.length > 9) {
+        throw new BadRequestException('图文帖最多 9 张图片');
+      }
+      if (video) {
+        throw new BadRequestException('图文帖不能同时带视频');
+      }
+    } else {
+      if (!video) {
+        throw new BadRequestException('视频帖必须提供视频地址');
+      }
+      if (images.length > 0) {
+        throw new BadRequestException('视频帖不能同时带图片');
+      }
     }
 
     let authorName = body.authorName?.trim();
@@ -145,6 +197,11 @@ export class DiscoverController {
       }
     }
 
+    const computedCover =
+      coverUrl?.trim() ||
+      (postType === 'image' ? images[0] : null) ||
+      null;
+
     const result = await this.databaseService.query<{ id: string }>(
       `
         INSERT INTO discover_posts (
@@ -154,24 +211,21 @@ export class DiscoverController {
           author_name,
           author_avatar_url,
           cover_url,
-          media_url,
+          post_type,
+          image_urls,
+          video_url,
+          body,
           category,
           city,
-          tags,
-          post_type
+          tags
         )
         VALUES (
           gen_random_uuid(),
-          $1,
-          $2,
-          $3,
-          $4,
-          $5,
-          $6,
-          $7,
-          $8,
-          COALESCE($9::text[], '{}'::text[]),
-          COALESCE($10, 'image')
+          $1, $2, $3, $4,
+          $5, $6,
+          COALESCE($7::text[], '{}'::text[]),
+          $8, $9, $10, $11,
+          COALESCE($12::text[], '{}'::text[])
         )
         RETURNING id
       `,
@@ -180,12 +234,14 @@ export class DiscoverController {
         currentUser.id,
         authorName,
         avatarFromUser || null,
-        coverUrl || null,
-        mediaUrl || null,
+        computedCover,
+        postType,
+        images,
+        video,
+        text,
         category,
         city || null,
         tags || [],
-        postType || 'image',
       ],
     );
 
@@ -194,4 +250,16 @@ export class DiscoverController {
       message: '发布成功',
     };
   }
+}
+
+function deriveCover(row: {
+  cover_url: string | null;
+  image_urls: string[] | null;
+  post_type: string;
+}): string | null {
+  if (row.cover_url) return row.cover_url;
+  if (row.post_type === 'image' && row.image_urls && row.image_urls[0]) {
+    return row.image_urls[0];
+  }
+  return null;
 }

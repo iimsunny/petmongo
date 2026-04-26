@@ -244,6 +244,8 @@ export class ResourcesController {
       safetyNote?: string;
       bestTime?: string;
       coverUrl?: string;
+      /** 资源图集，最多 9 张；首张同时作为 cover_url */
+      imageUrls?: string[];
     },
   ) {
     const {
@@ -254,12 +256,22 @@ export class ResourcesController {
       safetyNote,
       bestTime,
       coverUrl,
+      imageUrls: rawImageUrls,
     } = body;
     const submitterId = currentUser.id;
 
     if (!name || !category || !city) {
       throw new BadRequestException('name、category、city 为必填字段');
     }
+
+    const gallery = (rawImageUrls ?? [])
+      .map((u) => (typeof u === 'string' ? u.trim() : ''))
+      .filter(Boolean);
+    if (gallery.length > 9) {
+      throw new BadRequestException('资源图片最多 9 张');
+    }
+    const effectiveCover =
+      gallery[0] ?? (coverUrl?.trim() || undefined) ?? null;
 
     // 获取或创建城市
     let cityRow = await this.databaseService.query<{ id: string }>(
@@ -316,7 +328,7 @@ export class ResourcesController {
         name,
         categoryRow[0].id,
         cityRow[0].id,
-        coverUrl || null,
+        effectiveCover,
         locationHint || null,
         safetyNote || null,
         bestTime || null,
@@ -324,6 +336,16 @@ export class ResourcesController {
     );
 
     const resourceId = resourceResult[0].id;
+
+    for (let i = 0; i < gallery.length; i++) {
+      await this.databaseService.query(
+        `
+          INSERT INTO media_assets (id, resource_id, type, url, thumb_url, sort_order)
+          VALUES (gen_random_uuid(), $1, 'image', $2, NULL, $3)
+        `,
+        [resourceId, gallery[i], i],
+      );
+    }
 
     // 创建提交记录
     if (submitterId) {
@@ -354,7 +376,8 @@ export class ResourcesController {
             locationHint,
             safetyNote,
             bestTime,
-            coverUrl,
+            coverUrl: effectiveCover,
+            imageUrls: gallery,
           }),
         ],
       );

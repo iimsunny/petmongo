@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -28,6 +29,24 @@ type Props = CompositeScreenProps<
 >;
 
 const CATEGORIES = ['推荐', '草坪', '遛狗', '萌宠', 'vlog', '科普'] as const;
+
+/** 用 id 做稳定 hash，得到 [0..n-1] 的伪随机分桶 */
+const stableHash = (id: string): number => {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) {
+    h = (h * 31 + id.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+};
+
+/** 给每张卡分配一个稳定的封面长宽比，营造小红书瀑布流的错落感 */
+const ASPECT_BUCKETS = [3 / 4, 1, 4 / 5, 5 / 6, 9 / 13, 1 / 1.2];
+const computeAspect = (item: DiscoverPost): number => {
+  if (item.postType === 'video') return 9 / 13;
+  if (item.postType === 'text') return 1 / 1.05;
+  const bucket = stableHash(item.id) % ASPECT_BUCKETS.length;
+  return ASPECT_BUCKETS[bucket] ?? 3 / 4;
+};
 
 export const DiscoverScreen = ({ navigation }: Props) => {
   const city = useCityStore((s) => s.city);
@@ -64,12 +83,39 @@ export const DiscoverScreen = ({ navigation }: Props) => {
     load();
   }, [load]);
 
+  useFocusEffect(
+    useCallback(() => {
+      void load({ silent: true });
+    }, [load]),
+  );
+
   const onRefresh = () => {
     setRefreshing(true);
     load({ silent: true });
   };
 
   const commitSearch = () => setQueryKey(keyword.trim());
+
+  // 把帖子按估算高度交替分配到左右两列，形成错落瀑布流
+  const columns = useMemo(() => {
+    const left: { item: DiscoverPost; aspect: number }[] = [];
+    const right: { item: DiscoverPost; aspect: number }[] = [];
+    let lh = 0;
+    let rh = 0;
+    // 文本块（标题+作者+城市）大致估算成 90，封面用 1/aspect 表示相对高度
+    for (const item of items) {
+      const aspect = computeAspect(item);
+      const h = 1 / aspect + 0.5;
+      if (lh <= rh) {
+        left.push({ item, aspect });
+        lh += h;
+      } else {
+        right.push({ item, aspect });
+        rh += h;
+      }
+    }
+    return { left, right };
+  }, [items]);
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -124,19 +170,33 @@ export const DiscoverScreen = ({ navigation }: Props) => {
             <Text style={styles.emptyText}>还没有内容，去第一位发帖吧～</Text>
           </View>
         ) : (
-          <View style={styles.grid}>
-            {items.map((item) => (
-              <DiscoverPostCard
-                key={item.id}
-                item={item}
-                onFavoriteChange={(id, fav) =>
-                  setItems((prev) =>
-                    prev.map((x) => (x.id === id ? { ...x, favorited: fav } : x)),
-                  )
-                }
-                onRequireAuth={() => navigation.navigate('Auth')}
-              />
-            ))}
+          <View style={styles.masonry}>
+            <View style={styles.masonryColumn}>
+              {columns.left.map(({ item, aspect }) => (
+                <DiscoverPostCard
+                  key={item.id}
+                  item={item}
+                  aspectRatio={aspect}
+                  masonry
+                  onPress={(p) =>
+                    navigation.navigate('PostDetail', { id: p.id, initial: p })
+                  }
+                />
+              ))}
+            </View>
+            <View style={styles.masonryColumn}>
+              {columns.right.map(({ item, aspect }) => (
+                <DiscoverPostCard
+                  key={item.id}
+                  item={item}
+                  aspectRatio={aspect}
+                  masonry
+                  onPress={(p) =>
+                    navigation.navigate('PostDetail', { id: p.id, initial: p })
+                  }
+                />
+              ))}
+            </View>
           </View>
         )}
       </ScrollView>
@@ -164,10 +224,13 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
-  grid: {
+  masonry: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  masonryColumn: {
+    flex: 1,
+    gap: spacing.md,
   },
   center: {
     paddingVertical: spacing.xxxl,

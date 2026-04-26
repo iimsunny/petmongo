@@ -23,6 +23,8 @@ export const createResource = async (payload: {
   safetyNote?: string;
   bestTime?: string;
   coverUrl?: string;
+  /** 图集 URL，最多 9 张；首张作为封面 */
+  imageUrls?: string[];
   submitterId?: string;
 }): Promise<{ id: string; message: string }> => {
   return request('/api/resources', {

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
   Image,
@@ -22,6 +23,7 @@ import {
   fetchMyPosts,
   fetchMyResources,
   fetchMyFavorites,
+  fetchMyLikes,
 } from '@/api/meApi';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -40,12 +42,13 @@ type UserStats = {
   likesReceivedCount?: number;
 };
 
-type TabKey = 'posts' | 'resources' | 'favorites';
+type TabKey = 'posts' | 'resources' | 'likes' | 'favorites';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'posts', label: '我的帖子' },
   { key: 'resources', label: '我提交的' },
-  { key: 'favorites', label: '我的收藏' },
+  { key: 'likes', label: '我的喜欢' },
+  { key: 'favorites', label: '收藏地标' },
 ];
 
 export const ProfileScreen = ({ navigation }: Props) => {
@@ -71,90 +74,185 @@ export const ProfileScreen = ({ navigation }: Props) => {
   const [favLoading, setFavLoading] = useState(false);
   const [favError, setFavError] = useState<string | null>(null);
 
-  const loadStats = useCallback(async () => {
-    if (!user) return;
-    try {
-      const latest = (await fetchUser(user.id)) as User & UserStats;
-      setStats({
-        followingCount: latest.followingCount,
-        followersCount: latest.followersCount,
-        likesReceivedCount: latest.likesReceivedCount,
-      });
-      await setUser({
-        ...user,
-        nickname: latest.nickname ?? user.nickname,
-        city: latest.city ?? user.city,
-        bio: latest.bio ?? user.bio,
-        avatarUrl: latest.avatarUrl ?? user.avatarUrl,
-        coverUrl: latest.coverUrl ?? user.coverUrl,
-        petName: latest.petName ?? user.petName,
-        petBreed: latest.petBreed ?? user.petBreed,
-        petGender: latest.petGender ?? user.petGender,
-        petBirthday: latest.petBirthday ?? user.petBirthday,
-      });
-    } catch {
-      /* keep cache */
-    }
-  }, [user?.id]);
+  const [likedPosts, setLikedPosts] = useState<DiscoverPost[]>([]);
+  const [likesLoading, setLikesLoading] = useState(false);
+  const [likesError, setLikesError] = useState<string | null>(null);
 
-  const loadPosts = useCallback(async () => {
-    if (!user) return;
-    setPostsLoading(true);
-    setPostsError(null);
-    try {
-      setPosts(await fetchMyPosts());
-    } catch (err) {
-      setPostsError(err instanceof Error ? err.message : '加载失败');
-    } finally {
-      setPostsLoading(false);
-    }
-  }, [user?.id]);
+  /** 防止快速切换账号时，旧请求晚到覆盖新账号的数据 */
+  const profileFetchGen = useRef(0);
 
-  const loadResources = useCallback(async () => {
-    if (!user) return;
-    setResourcesLoading(true);
-    setResourcesError(null);
-    try {
-      setResources(await fetchMyResources());
-    } catch (err) {
-      setResourcesError(err instanceof Error ? err.message : '加载失败');
-    } finally {
-      setResourcesLoading(false);
-    }
-  }, [user?.id]);
+  const loadStats = useCallback(
+    async (era?: number) => {
+      if (!user?.id) return;
+      const marker = era ?? profileFetchGen.current;
+      const uid = user.id;
+      try {
+        const latest = (await fetchUser(uid)) as User & UserStats;
+        if (marker !== profileFetchGen.current) return;
+        setStats({
+          followingCount: latest.followingCount,
+          followersCount: latest.followersCount,
+          likesReceivedCount: latest.likesReceivedCount,
+        });
+        const prev = useSessionStore.getState().user;
+        if (!prev || prev.id !== uid) return;
+        await setUser({
+          ...prev,
+          nickname: latest.nickname ?? prev.nickname,
+          city: latest.city ?? prev.city,
+          bio: latest.bio ?? prev.bio,
+          avatarUrl: latest.avatarUrl ?? prev.avatarUrl,
+          coverUrl: latest.coverUrl ?? prev.coverUrl,
+          petName: latest.petName ?? prev.petName,
+          petBreed: latest.petBreed ?? prev.petBreed,
+          petGender: latest.petGender ?? prev.petGender,
+          petBirthday: latest.petBirthday ?? prev.petBirthday,
+        });
+      } catch {
+        /* keep cache */
+      }
+    },
+    [user?.id],
+  );
 
-  const loadFavorites = useCallback(async () => {
-    if (!user) return;
-    setFavLoading(true);
-    setFavError(null);
-    try {
-      const data = await fetchMyFavorites('all');
-      setFavResources(data.resources);
-      setFavPosts(data.posts);
-    } catch (err) {
-      setFavError(err instanceof Error ? err.message : '加载失败');
-    } finally {
-      setFavLoading(false);
-    }
-  }, [user?.id]);
+  const loadPosts = useCallback(
+    async (era?: number) => {
+      if (!user?.id) return;
+      const marker = era ?? profileFetchGen.current;
+      setPostsLoading(true);
+      setPostsError(null);
+      try {
+        const data = await fetchMyPosts();
+        if (marker !== profileFetchGen.current) return;
+        setPosts(data);
+      } catch (err) {
+        if (marker !== profileFetchGen.current) return;
+        setPostsError(err instanceof Error ? err.message : '加载失败');
+      } finally {
+        if (marker === profileFetchGen.current) setPostsLoading(false);
+      }
+    },
+    [user?.id],
+  );
+
+  const loadResources = useCallback(
+    async (era?: number) => {
+      if (!user?.id) return;
+      const marker = era ?? profileFetchGen.current;
+      setResourcesLoading(true);
+      setResourcesError(null);
+      try {
+        const data = await fetchMyResources();
+        if (marker !== profileFetchGen.current) return;
+        setResources(data);
+      } catch (err) {
+        if (marker !== profileFetchGen.current) return;
+        setResourcesError(err instanceof Error ? err.message : '加载失败');
+      } finally {
+        if (marker === profileFetchGen.current) setResourcesLoading(false);
+      }
+    },
+    [user?.id],
+  );
+
+  const loadFavorites = useCallback(
+    async (era?: number) => {
+      if (!user?.id) return;
+      const marker = era ?? profileFetchGen.current;
+      setFavLoading(true);
+      setFavError(null);
+      try {
+        const data = await fetchMyFavorites('all');
+        if (marker !== profileFetchGen.current) return;
+        setFavResources(data.resources ?? []);
+        setFavPosts(data.posts ?? []);
+      } catch (err) {
+        if (marker !== profileFetchGen.current) return;
+        setFavError(err instanceof Error ? err.message : '加载失败');
+      } finally {
+        if (marker === profileFetchGen.current) setFavLoading(false);
+      }
+    },
+    [user?.id],
+  );
+
+  const loadLikes = useCallback(
+    async (era?: number) => {
+      if (!user?.id) return;
+      const marker = era ?? profileFetchGen.current;
+      setLikesLoading(true);
+      setLikesError(null);
+      try {
+        const data = await fetchMyLikes();
+        if (marker !== profileFetchGen.current) return;
+        setLikedPosts(data);
+      } catch (err) {
+        if (marker !== profileFetchGen.current) return;
+        setLikesError(err instanceof Error ? err.message : '加载失败');
+      } finally {
+        if (marker === profileFetchGen.current) setLikesLoading(false);
+      }
+    },
+    [user?.id],
+  );
 
   useEffect(() => {
-    void loadStats();
-    void loadPosts();
-    void loadResources();
-    void loadFavorites();
-  }, [loadStats, loadPosts, loadResources, loadFavorites]);
+    if (!user?.id) {
+      profileFetchGen.current += 1;
+      setPosts([]);
+      setResources([]);
+      setFavResources([]);
+      setFavPosts([]);
+      setLikedPosts([]);
+      setStats({});
+      setPostsError(null);
+      setResourcesError(null);
+      setFavError(null);
+      setLikesError(null);
+      return;
+    }
+    profileFetchGen.current += 1;
+    const era = profileFetchGen.current;
+    // 切换账号时先清空，避免短暂显示上一登录用户的收藏/帖子
+    setPosts([]);
+    setResources([]);
+    setFavResources([]);
+    setFavPosts([]);
+    setLikedPosts([]);
+    void loadStats(era);
+    void loadPosts(era);
+    void loadResources(era);
+    void loadFavorites(era);
+    void loadLikes(era);
+  }, [user?.id, loadStats, loadPosts, loadResources, loadFavorites, loadLikes]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!user?.id) return;
+      const era = profileFetchGen.current;
+      void loadFavorites(era);
+      void loadLikes(era);
+      void loadPosts(era);
+      void loadResources(era);
+    }, [user?.id, loadFavorites, loadLikes, loadPosts, loadResources]),
+  );
 
   const onRefresh = async () => {
+    if (!user?.id) return;
     setRefreshing(true);
+    const era = profileFetchGen.current;
     await Promise.all([
-      loadStats(),
-      loadPosts(),
-      loadResources(),
-      loadFavorites(),
+      loadStats(era),
+      loadPosts(era),
+      loadResources(era),
+      loadFavorites(era),
+      loadLikes(era),
     ]);
     setRefreshing(false);
   };
+
+  const goPostDetail = (p: DiscoverPost) =>
+    navigation.navigate('PostDetail', { id: p.id, initial: p });
 
   if (!user) {
     return (
@@ -218,12 +316,9 @@ export const ProfileScreen = ({ navigation }: Props) => {
             <View style={styles.statsRow}>
               <StatItem label="发帖" value={posts.length} />
               <Divider />
-              <StatItem label="提交" value={resources.length} />
+              <StatItem label="关注" value={stats.followingCount ?? 0} />
               <Divider />
-              <StatItem
-                label="收藏"
-                value={favResources.length + favPosts.length}
-              />
+              <StatItem label="粉丝" value={stats.followersCount ?? 0} />
             </View>
 
             <View style={styles.actionRow}>
@@ -251,6 +346,7 @@ export const ProfileScreen = ({ navigation }: Props) => {
               ]}
             >
               <Text
+                numberOfLines={1}
                 style={[
                   styles.tabText,
                   activeTab === t.key && styles.tabTextActive,
@@ -268,12 +364,7 @@ export const ProfileScreen = ({ navigation }: Props) => {
               loading={postsLoading}
               error={postsError}
               items={posts}
-              onItemFavoriteChange={(id, fav) =>
-                setPosts((prev) =>
-                  prev.map((x) => (x.id === id ? { ...x, favorited: fav } : x)),
-                )
-              }
-              onRequireAuth={() => navigation.navigate('Auth')}
+              onItemPress={goPostDetail}
               onRetry={loadPosts}
             />
           )}
@@ -288,13 +379,16 @@ export const ProfileScreen = ({ navigation }: Props) => {
                   initial: r,
                 })
               }
-              onItemFavoriteChange={(id, fav) =>
-                setResources((prev) =>
-                  prev.map((x) => (x.id === id ? { ...x, favorited: fav } : x)),
-                )
-              }
-              onRequireAuth={() => navigation.navigate('Auth')}
               onRetry={loadResources}
+            />
+          )}
+          {activeTab === 'likes' && (
+            <LikesPanel
+              loading={likesLoading}
+              error={likesError}
+              items={likedPosts}
+              onItemPress={goPostDetail}
+              onRetry={loadLikes}
             />
           )}
           {activeTab === 'favorites' && (
@@ -309,19 +403,7 @@ export const ProfileScreen = ({ navigation }: Props) => {
                   initial: r,
                 })
               }
-              onResourceFavoriteChange={(id, fav) => {
-                setFavResources((prev) =>
-                  fav
-                    ? prev
-                    : prev.filter((x) => x.id !== id),
-                );
-              }}
-              onPostFavoriteChange={(id, fav) => {
-                setFavPosts((prev) =>
-                  fav ? prev : prev.filter((x) => x.id !== id),
-                );
-              }}
-              onRequireAuth={() => navigation.navigate('Auth')}
+              onPostPress={goPostDetail}
               onRetry={loadFavorites}
             />
           )}
@@ -390,15 +472,13 @@ const PostsPanel = ({
   loading,
   error,
   items,
-  onItemFavoriteChange,
-  onRequireAuth,
+  onItemPress,
   onRetry,
 }: {
   loading: boolean;
   error: string | null;
   items: DiscoverPost[];
-  onItemFavoriteChange: (id: string, favorited: boolean) => void;
-  onRequireAuth: () => void;
+  onItemPress: (p: DiscoverPost) => void;
   onRetry: () => void;
 }) => {
   if (loading && items.length === 0) return <PanelLoading />;
@@ -408,12 +488,33 @@ const PostsPanel = ({
   return (
     <View style={styles.grid}>
       {items.map((item) => (
-        <DiscoverPostCard
-          key={item.id}
-          item={item}
-          onFavoriteChange={onItemFavoriteChange}
-          onRequireAuth={onRequireAuth}
-        />
+        <DiscoverPostCard key={item.id} item={item} onPress={onItemPress} />
+      ))}
+    </View>
+  );
+};
+
+const LikesPanel = ({
+  loading,
+  error,
+  items,
+  onItemPress,
+  onRetry,
+}: {
+  loading: boolean;
+  error: string | null;
+  items: DiscoverPost[];
+  onItemPress: (p: DiscoverPost) => void;
+  onRetry: () => void;
+}) => {
+  if (loading && items.length === 0) return <PanelLoading />;
+  if (error) return <PanelError message={error} onRetry={onRetry} />;
+  if (items.length === 0)
+    return <PanelEmpty text="还没有喜欢的帖子，去发现页点心心吧～" />;
+  return (
+    <View style={styles.grid}>
+      {items.map((item) => (
+        <DiscoverPostCard key={item.id} item={item} onPress={onItemPress} />
       ))}
     </View>
   );
@@ -424,16 +525,12 @@ const ResourcesPanel = ({
   error,
   items,
   onPress,
-  onItemFavoriteChange,
-  onRequireAuth,
   onRetry,
 }: {
   loading: boolean;
   error: string | null;
   items: Resource[];
   onPress: (r: Resource) => void;
-  onItemFavoriteChange: (id: string, favorited: boolean) => void;
-  onRequireAuth: () => void;
   onRetry: () => void;
 }) => {
   if (loading && items.length === 0) return <PanelLoading />;
@@ -447,9 +544,8 @@ const ResourcesPanel = ({
           key={item.id}
           item={item}
           showStatus
+          showFavorite={false}
           onPress={onPress}
-          onFavoriteChange={onItemFavoriteChange}
-          onRequireAuth={onRequireAuth}
         />
       ))}
     </View>
@@ -462,9 +558,7 @@ const FavoritesPanel = ({
   resources,
   posts,
   onResourcePress,
-  onResourceFavoriteChange,
-  onPostFavoriteChange,
-  onRequireAuth,
+  onPostPress,
   onRetry,
 }: {
   loading: boolean;
@@ -472,28 +566,26 @@ const FavoritesPanel = ({
   resources: Resource[];
   posts: DiscoverPost[];
   onResourcePress: (r: Resource) => void;
-  onResourceFavoriteChange: (id: string, favorited: boolean) => void;
-  onPostFavoriteChange: (id: string, favorited: boolean) => void;
-  onRequireAuth: () => void;
+  onPostPress: (p: DiscoverPost) => void;
   onRetry: () => void;
 }) => {
   if (loading && resources.length === 0 && posts.length === 0)
     return <PanelLoading />;
   if (error) return <PanelError message={error} onRetry={onRetry} />;
   if (resources.length === 0 && posts.length === 0)
-    return <PanelEmpty text="还没有收藏，看到喜欢的点心心吧～" />;
+    return (
+      <PanelEmpty text="还没有收藏的地标，去首页点 ☆ 收藏喜欢的地标吧～" />
+    );
   return (
     <View style={{ gap: spacing.lg }}>
       {resources.length > 0 && (
         <View>
-          <Text style={styles.subSectionTitle}>资源 · {resources.length}</Text>
           {resources.map((item) => (
             <ResourceCard
               key={item.id}
               item={item}
+              showFavorite={false}
               onPress={onResourcePress}
-              onFavoriteChange={onResourceFavoriteChange}
-              onRequireAuth={onRequireAuth}
             />
           ))}
         </View>
@@ -506,8 +598,7 @@ const FavoritesPanel = ({
               <DiscoverPostCard
                 key={item.id}
                 item={item}
-                onFavoriteChange={onPostFavoriteChange}
-                onRequireAuth={onRequireAuth}
+                onPress={onPostPress}
               />
             ))}
           </View>
@@ -651,17 +742,18 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 2,
     borderColor: colors.borderStrong,
-    padding: 4,
-    gap: 4,
+    padding: 3,
+    gap: 2,
   },
   tabBtn: {
     flex: 1,
     paddingVertical: 8,
+    paddingHorizontal: 4,
     borderRadius: radius.pill,
     alignItems: 'center',
   },
   tabBtnActive: { backgroundColor: colors.primary },
-  tabText: { fontSize: 13, fontWeight: '800', color: colors.textSecondary },
+  tabText: { fontSize: 12, fontWeight: '800', color: colors.textSecondary },
   tabTextActive: { color: '#fff' },
 
   tabPanel: { minHeight: 120 },

@@ -32,20 +32,56 @@ export type ResourceDetail = Resource & {
   } | null;
 };
 
+export type PostType = 'text' | 'image' | 'video';
+
 export type DiscoverPost = {
   id: string;
   title: string;
+  authorId?: string | null;
   authorName: string;
   authorAvatarUrl?: string | null;
   coverUrl?: string | null;
+  /** @deprecated 旧字段保留兼容；使用 imageUrls/videoUrl */
   mediaUrl?: string | null;
+  imageUrls?: string[];
+  videoUrl?: string | null;
+  body?: string | null;
   category: string;
   city?: string | null;
   tags: string[];
-  postType: 'image' | 'video' | string;
+  postType: PostType | string;
   likes: number;
   createdAt: string;
+  liked?: boolean;
+  /** @deprecated 帖子不再支持收藏 */
   favorited?: boolean;
+  commentCount?: number;
+};
+
+export type DiscoverPostDetail = DiscoverPost & {
+  followedAuthor?: boolean;
+};
+
+export type Comment = {
+  id: string;
+  postId: string;
+  userId: string | null;
+  body: string;
+  createdAt: string;
+  userNickname: string | null;
+  userPhone: string | null;
+  userAvatarUrl: string | null;
+  isAuthor: boolean;
+};
+
+export type UserBrief = {
+  id: string;
+  nickname: string | null;
+  phone: string | null;
+  avatarUrl: string | null;
+  bio: string | null;
+  city: string | null;
+  followedAt?: string;
 };
 
 export type User = {
@@ -61,4 +97,8 @@ export type User = {
   petBreed: string | null;
   petGender: string | null;
   petBirthday: string | null;
+  followingCount?: number;
+  followersCount?: number;
+  likesReceivedCount?: number;
+  followedByMe?: boolean;
 };

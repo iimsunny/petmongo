@@ -3,61 +3,141 @@ import { DatabaseService } from '../database/database.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { AuthUser } from '../common/decorators/current-user.decorator';
 
+interface MyPostRow {
+  id: string;
+  title: string;
+  author_id: string | null;
+  author_name: string;
+  author_avatar_url: string | null;
+  cover_url: string | null;
+  image_urls: string[] | null;
+  video_url: string | null;
+  body: string | null;
+  category: string;
+  city: string | null;
+  likes: number;
+  tags: string[] | null;
+  post_type: string;
+  created_at: string;
+}
+
+interface UserBriefRow {
+  id: string;
+  nickname: string | null;
+  phone: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  city: string | null;
+  followed_at: string;
+}
+
+const POST_FIELDS = `
+  p.id,
+  p.title,
+  p.author_id,
+  p.author_name,
+  p.author_avatar_url,
+  p.cover_url,
+  p.image_urls,
+  p.video_url,
+  p.body,
+  p.category,
+  p.city,
+  p.likes,
+  p.tags,
+  p.post_type,
+  p.created_at
+`;
+
+const mapPost = (row: MyPostRow) => ({
+  id: row.id,
+  title: row.title,
+  authorId: row.author_id,
+  authorName: row.author_name,
+  authorAvatarUrl: row.author_avatar_url,
+  coverUrl:
+    row.cover_url ??
+    (row.post_type === 'image' && row.image_urls && row.image_urls[0]
+      ? row.image_urls[0]
+      : null),
+  imageUrls: row.image_urls ?? [],
+  videoUrl: row.video_url,
+  body: row.body,
+  category: row.category,
+  city: row.city,
+  likes: row.likes,
+  tags: row.tags || [],
+  postType: row.post_type,
+  createdAt: row.created_at,
+});
+
 @Controller('api/me')
 export class MeController {
   constructor(private readonly databaseService: DatabaseService) {}
 
   @Get('posts')
   async listMyPosts(@CurrentUser() currentUser: AuthUser) {
-    const rows = await this.databaseService.query<{
-      id: string;
-      title: string;
-      author_name: string;
-      author_avatar_url: string | null;
-      cover_url: string | null;
-      media_url: string | null;
-      category: string;
-      city: string | null;
-      likes: number;
-      tags: string[] | null;
-      post_type: string;
-      created_at: string;
-    }>(
+    const rows = await this.databaseService.query<MyPostRow>(
       `
-        SELECT
-          id,
-          title,
-          author_name,
-          author_avatar_url,
-          cover_url,
-          media_url,
-          category,
-          city,
-          likes,
-          tags,
-          post_type,
-          created_at
-        FROM discover_posts
-        WHERE author_id = $1
-        ORDER BY created_at DESC
+        SELECT ${POST_FIELDS}
+        FROM discover_posts p
+        WHERE p.author_id = $1
+        ORDER BY p.created_at DESC
       `,
       [currentUser.id],
     );
 
-    return rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      authorName: row.author_name,
-      authorAvatarUrl: row.author_avatar_url,
-      coverUrl: row.cover_url,
-      mediaUrl: row.media_url,
-      category: row.category,
-      city: row.city,
-      likes: row.likes,
-      tags: row.tags || [],
-      postType: row.post_type,
-      createdAt: row.created_at,
-    }));
+    return rows.map(mapPost);
+  }
+
+  @Get('likes')
+  async listMyLikes(@CurrentUser() currentUser: AuthUser) {
+    const rows = await this.databaseService.query<MyPostRow>(
+      `
+        SELECT ${POST_FIELDS}
+        FROM post_likes pl
+        JOIN discover_posts p ON p.id = pl.post_id
+        WHERE pl.user_id = $1
+        ORDER BY pl.created_at DESC
+      `,
+      [currentUser.id],
+    );
+
+    return rows.map(mapPost);
+  }
+
+  @Get('following')
+  async listFollowing(@CurrentUser() currentUser: AuthUser) {
+    const rows = await this.databaseService.query<UserBriefRow>(
+      `
+        SELECT
+          u.id, u.nickname, u.phone, u.avatar_url, u.bio, u.city,
+          f.created_at AS followed_at
+        FROM follows f
+        JOIN users u ON u.id = f.following_id
+        WHERE f.follower_id = $1
+        ORDER BY f.created_at DESC
+      `,
+      [currentUser.id],
+    );
+    return rows.map(mapUserBrief);
+  }
+
+  @Get('followers')
+  async listFollowers(@CurrentUser() currentUser: AuthUser) {
+    const rows = await this.databaseService.query<UserBriefRow>(
+      `
+        SELECT
+          u.id, u.nickname, u.phone, u.avatar_url, u.bio, u.city,
+          f.created_at AS followed_at
+        FROM follows f
+        JOIN users u ON u.id = f.follower_id
+        WHERE f.following_id = $1
+        ORDER BY f.created_at DESC
+      `,
+      [currentUser.id],
+    );
+    return rows.map(mapUserBrief);
   }
 
   @Get('resources')
@@ -126,4 +206,16 @@ export class MeController {
       submittedAt: row.submitted_at,
     }));
   }
+}
+
+function mapUserBrief(row: UserBriefRow) {
+  return {
+    id: row.id,
+    nickname: row.nickname,
+    phone: row.phone,
+    avatarUrl: row.avatar_url,
+    bio: row.bio,
+    city: row.city,
+    followedAt: row.followed_at,
+  };
 }

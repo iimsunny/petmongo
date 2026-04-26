@@ -3,22 +3,21 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { resolveMediaUrl } from '@/api/client';
 import type { DiscoverPost } from '@/types/models';
-import { FavoriteButton } from './FavoriteButton';
 
 type Props = {
   item: DiscoverPost;
   onPress?: (item: DiscoverPost) => void;
-  onFavoriteChange?: (id: string, favorited: boolean) => void;
-  onRequireAuth?: () => void;
-  showFavorite?: boolean;
+  /** 封面长宽比（width/height）。默认 0.75 (3:4) */
+  aspectRatio?: number;
+  /** 是否使用瀑布流模式：宽度交给外层控制 */
+  masonry?: boolean;
 };
 
 export const DiscoverPostCard = ({
   item,
   onPress,
-  onFavoriteChange,
-  onRequireAuth,
-  showFavorite = true,
+  aspectRatio = 3 / 4,
+  masonry = false,
 }: Props) => {
   const cover = resolveMediaUrl(item.coverUrl ?? item.mediaUrl ?? null);
   const avatar = resolveMediaUrl(item.authorAvatarUrl ?? null);
@@ -26,26 +25,34 @@ export const DiscoverPostCard = ({
   return (
     <Pressable
       onPress={onPress ? () => onPress(item) : undefined}
-      style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [
+        styles.card,
+        masonry && styles.cardMasonry,
+        pressed && { opacity: 0.85 },
+      ]}
     >
       <View style={styles.coverWrap}>
         {cover ? (
-          <Image source={{ uri: cover }} style={styles.cover} />
+          <Image source={{ uri: cover }} style={[styles.cover, { aspectRatio }]} />
         ) : (
-          <View style={[styles.cover, styles.coverPlaceholder]}>
-            <Text style={styles.coverPlaceholderText}>暂无封面</Text>
+          <View
+            style={[styles.cover, styles.coverPlaceholder, { aspectRatio }]}
+          >
+            <Text style={styles.coverPlaceholderText} numberOfLines={6}>
+              {item.postType === 'text'
+                ? item.body || item.title || '文字帖'
+                : '暂无封面'}
+            </Text>
           </View>
         )}
-        {showFavorite && (
-          <View style={styles.favWrap}>
-            <FavoriteButton
-              targetType="post"
-              targetId={item.id}
-              favorited={!!item.favorited}
-              size="sm"
-              onChange={(v) => onFavoriteChange?.(item.id, v)}
-              onRequireAuth={onRequireAuth}
-            />
+        {item.postType === 'video' && (
+          <View style={styles.typeBadge}>
+            <Text style={styles.typeBadgeText}>▶ 视频</Text>
+          </View>
+        )}
+        {item.postType === 'text' && (
+          <View style={styles.typeBadge}>
+            <Text style={styles.typeBadgeText}>文字</Text>
           </View>
         )}
       </View>
@@ -99,23 +106,41 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     overflow: 'hidden',
   },
+  cardMasonry: {
+    width: '100%',
+    marginBottom: 0,
+  },
   coverWrap: {
     position: 'relative',
   },
   cover: {
     width: '100%',
-    aspectRatio: 3 / 4,
     backgroundColor: '#f0f0f0',
     borderBottomWidth: 2,
     borderBottomColor: colors.borderStrong,
   },
-  favWrap: {
+  coverPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  coverPlaceholderText: {
+    color: '#666',
+    fontWeight: '700',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  typeBadge: {
     position: 'absolute',
     top: spacing.sm,
-    right: spacing.sm,
+    left: spacing.sm,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
   },
-  coverPlaceholder: { alignItems: 'center', justifyContent: 'center' },
-  coverPlaceholderText: { color: '#666', fontWeight: '700', fontSize: 12 },
+  typeBadgeText: { color: '#fff', fontSize: 11, fontWeight: '900' },
   body: { padding: spacing.md, gap: spacing.sm },
   title: { fontSize: 14, fontWeight: '800', color: colors.textPrimary, lineHeight: 18 },
   footer: {
