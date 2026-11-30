@@ -1,3 +1,4 @@
+import { publicDisplayName } from '../common/public-display-name';
 import {
   BadRequestException,
   Body,
@@ -117,8 +118,8 @@ export class FavoritesController {
             p.title,
             p.author_name,
             p.author_avatar_url,
-            p.cover_url,
-            p.media_url,
+            COALESCE(p.cover_url, p.image_urls[1]) AS cover_url,
+            COALESCE(p.video_url, p.image_urls[1]) AS media_url,
             p.category,
             p.city,
             p.likes,
@@ -137,7 +138,7 @@ export class FavoritesController {
       result.posts = rows.map((row) => ({
         id: row.id,
         title: row.title,
-        authorName: row.author_name,
+        authorName: publicDisplayName(row.author_name) ?? '匿名宠友',
         authorAvatarUrl: row.author_avatar_url,
         coverUrl: row.cover_url,
         mediaUrl: row.media_url,

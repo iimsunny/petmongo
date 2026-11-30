@@ -132,30 +132,4 @@ describe('AuthController', () => {
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });
-
-  describe('oneClick', () => {
-    it('signs in existing user', async () => {
-      dbQuery.mockResolvedValueOnce([baseUserRow()]).mockResolvedValueOnce([]); // update last_login_at
-
-      const result = await controller.oneClick({
-        phone: '13900001111',
-      } as never);
-      expect(result.user.id).toBe(baseUserRow().id);
-      expect(result.token).toEqual(expect.any(String));
-    });
-
-    it('creates a new user when phone unseen', async () => {
-      dbQuery
-        .mockResolvedValueOnce([]) // not found
-        .mockResolvedValueOnce([]); // insert
-
-      const result = await controller.oneClick({
-        phone: '13900009999',
-      } as never);
-      expect(result.user.phone).toBe('13900009999');
-      expect(result.user.nickname).toBe('13900009999');
-      const decoded = await jwt.verifyAsync<{ phone: string }>(result.token);
-      expect(decoded.phone).toBe('13900009999');
-    });
-  });
 });

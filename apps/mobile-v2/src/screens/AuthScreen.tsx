@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
-import { oneClickLogin } from '@/api/authApi';
+import { login, register } from '@/api/authApi';
 import { useSessionStore } from '@/store/sessionStore';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@/navigation/types';
@@ -19,28 +19,32 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
 export const AuthScreen = ({ navigation }: Props) => {
   const setSession = useSessionStore((s) => s.setSession);
-  const [phone, setPhone] = useState('');
-  const [agreed, setAgreed] = useState(false);
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [registering, setRegistering] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const onSubmit = async () => {
     setError('');
-    if (!/^1\d{10}$/.test(phone.trim())) {
-      setError('请输入有效的 11 位手机号');
+    const account = identifier.trim();
+    if (!account || (registering && !/^1[3-9]\d{9}$/.test(account))) {
+      setError(registering ? '请输入有效的 11 位手机号' : '请输入账号');
       return;
     }
-    if (!agreed) {
-      setError('请先同意用户协议与隐私政策');
+    if (password.length < 6) {
+      setError('密码至少 6 位');
       return;
     }
     setLoading(true);
     try {
-      const { user, token } = await oneClickLogin({ phone: phone.trim() });
+      const { user, token } = registering
+        ? await register({ phone: account, password })
+        : await login({ identifier: account, password });
       await setSession({ user, token });
       navigation.goBack();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '登录失败');
+      setError(err instanceof Error ? err.message : '操作失败');
     } finally {
       setLoading(false);
     }
@@ -50,24 +54,34 @@ export const AuthScreen = ({ navigation }: Props) => {
     <SafeAreaView style={styles.root} edges={['top']}>
       <View style={styles.card}>
         <Text style={styles.title}>欢迎来到 Pétmongo</Text>
-        <Text style={styles.subtitle}>输入手机号，一键登录或注册</Text>
+        <Text style={styles.subtitle}>
+          {registering ? '使用本地测试手机号和密码创建账号' : '使用账号和密码登录'}
+        </Text>
 
         <TextInput
           style={styles.input}
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="请输入手机号"
-          keyboardType="phone-pad"
-          maxLength={11}
+          value={identifier}
+          onChangeText={setIdentifier}
+          accessibilityLabel={registering ? '手机号' : '账号'}
+          placeholder={registering ? '请输入手机号' : '手机号、邮箱或昵称'}
+          keyboardType={registering ? 'phone-pad' : 'default'}
+          autoCapitalize="none"
+          maxLength={registering ? 11 : 64}
           placeholderTextColor={colors.textSecondary}
+          editable={!loading}
         />
 
-        <Pressable style={styles.agreeRow} onPress={() => setAgreed((v) => !v)}>
-          <View style={[styles.checkbox, agreed && styles.checkboxActive]} />
-          <Text style={styles.agreeText}>
-            我已阅读并同意《用户协议》《隐私政策》
-          </Text>
-        </Pressable>
+        <TextInput
+          style={styles.input}
+          value={password}
+          onChangeText={setPassword}
+          accessibilityLabel="密码"
+          placeholder="密码（至少 6 位）"
+          placeholderTextColor={colors.textSecondary}
+          secureTextEntry
+          maxLength={64}
+          editable={!loading}
+        />
 
         {!!error && <Text style={styles.error}>{error}</Text>}
 
@@ -79,8 +93,21 @@ export const AuthScreen = ({ navigation }: Props) => {
           {loading ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>一键登录 / 注册</Text>
+            <Text style={styles.buttonText}>{registering ? '注册' : '登录'}</Text>
           )}
+        </Pressable>
+        <Pressable
+          disabled={loading}
+          onPress={() => {
+            setRegistering(!registering);
+            setIdentifier('');
+            setPassword('');
+            setError('');
+          }}
+        >
+          <Text style={styles.switchText}>
+            {registering ? '已有账号？去登录' : '创建本地测试账号'}
+          </Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -111,17 +138,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     backgroundColor: colors.surface,
   },
-  agreeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  checkbox: {
-    width: 18,
-    height: 18,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
-  },
-  checkboxActive: { backgroundColor: colors.primary },
-  agreeText: { fontSize: 12, color: colors.textSecondary, fontWeight: '700' },
+  switchText: { textAlign: 'center', color: colors.textSecondary, fontWeight: '700' },
   error: { color: '#d32f2f', fontSize: 13, fontWeight: '700' },
   button: {
     backgroundColor: colors.primary,

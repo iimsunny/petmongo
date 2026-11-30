@@ -10,7 +10,7 @@ import { Throttle } from '@nestjs/throttler';
 import { randomBytes, randomUUID, pbkdf2Sync, timingSafeEqual } from 'crypto';
 import { DatabaseService } from '../database/database.service';
 import { Public } from '../common/decorators/public.decorator';
-import { LoginDto, OneClickDto, RegisterDto } from './auth.dto';
+import { LoginDto, RegisterDto } from './auth.dto';
 
 const hashPassword = (password: string, salt: string) =>
   pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
@@ -60,12 +60,8 @@ export class AuthController {
     private readonly jwtService: JwtService,
   ) {}
 
-  private async signToken(user: Pick<UserRow, 'id' | 'phone' | 'email'>) {
-    return this.jwtService.signAsync({
-      sub: user.id,
-      phone: user.phone,
-      email: user.email,
-    });
+  private signToken(user: Pick<UserRow, 'id'>) {
+    return this.jwtService.signAsync({ sub: user.id });
   }
 
   @Post('register')
@@ -99,7 +95,7 @@ export class AuthController {
     const id = randomUUID();
     const salt = randomBytes(16).toString('hex');
     const passwordHash = hashPassword(password, salt);
-    const displayName = nickname || phone;
+    const displayName = nickname || null;
 
     await this.databaseService.query(
       `
@@ -186,75 +182,6 @@ export class AuthController {
       'UPDATE users SET last_login_at = NOW(), updated_at = NOW() WHERE id = $1',
       [user.id],
     );
-
-    const token = await this.signToken(user);
-    return { user: toPublicUser(user), token };
-  }
-
-  @Post('one-click')
-  @Throttle({ default: { ttl: 60_000, limit: 5 } })
-  async oneClick(@Body() body: OneClickDto) {
-    const phone = body.phone.trim();
-
-    const rows = await this.databaseService.query<UserRow>(
-      `
-        SELECT
-          id, phone, email, nickname, avatar_url, cover_url, city, bio,
-          pet_name, pet_breed, pet_gender, pet_birthday
-        FROM users
-        WHERE phone = $1
-        LIMIT 1
-      `,
-      [phone],
-    );
-
-    const existing = rows[0];
-    if (existing) {
-      await this.databaseService.query(
-        'UPDATE users SET last_login_at = NOW(), updated_at = NOW() WHERE id = $1',
-        [existing.id],
-      );
-      const token = await this.signToken(existing);
-      return { user: toPublicUser(existing), token };
-    }
-
-    const id = randomUUID();
-    const salt = randomBytes(16).toString('hex');
-    const passwordSeed = randomBytes(12).toString('hex');
-    const passwordHash = hashPassword(passwordSeed, salt);
-    const displayName = phone;
-
-    await this.databaseService.query(
-      `
-        INSERT INTO users (
-          id, phone, email, password_hash, password_salt,
-          nickname, avatar_url, cover_url, city, bio,
-          pet_name, pet_breed, pet_gender, pet_birthday,
-          created_at, updated_at, last_login_at
-        ) VALUES (
-          $1, $2, NULL, $3, $4, $5,
-          NULL, NULL, NULL, NULL,
-          NULL, NULL, NULL, NULL,
-          NOW(), NOW(), NOW()
-        )
-      `,
-      [id, phone, passwordHash, salt, displayName],
-    );
-
-    const user: UserRow = {
-      id,
-      phone,
-      email: null,
-      nickname: displayName,
-      avatar_url: null,
-      cover_url: null,
-      city: null,
-      bio: null,
-      pet_name: null,
-      pet_breed: null,
-      pet_gender: null,
-      pet_birthday: null,
-    };
 
     const token = await this.signToken(user);
     return { user: toPublicUser(user), token };

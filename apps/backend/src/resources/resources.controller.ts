@@ -1,3 +1,4 @@
+import { publicDisplayName } from '../common/public-display-name';
 import {
   BadRequestException,
   Body,
@@ -58,7 +59,13 @@ export class ResourcesController {
           r.best_time,
           r.verified,
           r.status,
-          COALESCE(array_remove(array_agg(t.name), NULL), '{}') AS tags,
+          ARRAY(
+            SELECT t.name
+            FROM resource_tags rt
+            JOIN tags t ON t.id = rt.tag_id
+            WHERE rt.resource_id = r.id
+            ORDER BY t.name
+          ) AS tags,
           ($3::uuid IS NOT NULL AND EXISTS (
             SELECT 1 FROM favorites f
             WHERE f.user_id = $3::uuid
@@ -80,8 +87,6 @@ export class ResourcesController {
         FROM resources r
         JOIN categories c ON r.category_id = c.id
         JOIN cities ci ON r.city_id = ci.id
-        LEFT JOIN resource_tags rt ON rt.resource_id = r.id
-        LEFT JOIN tags t ON t.id = rt.tag_id
         LEFT JOIN media_assets m ON m.resource_id = r.id
         WHERE ($1::text IS NULL OR ci.name = $1)
           AND ($2::text IS NULL OR c.name = $2)
@@ -153,7 +158,13 @@ export class ResourcesController {
           r.verified,
           r.status,
           r.created_at,
-          COALESCE(array_remove(array_agg(DISTINCT t.name), NULL), '{}') AS tags,
+          ARRAY(
+            SELECT t.name
+            FROM resource_tags rt
+            JOIN tags t ON t.id = rt.tag_id
+            WHERE rt.resource_id = r.id
+            ORDER BY t.name
+          ) AS tags,
           ($2::uuid IS NOT NULL AND EXISTS (
             SELECT 1 FROM favorites f
             WHERE f.user_id = $2::uuid
@@ -178,8 +189,6 @@ export class ResourcesController {
         FROM resources r
         JOIN categories c ON r.category_id = c.id
         JOIN cities ci ON r.city_id = ci.id
-        LEFT JOIN resource_tags rt ON rt.resource_id = r.id
-        LEFT JOIN tags t ON t.id = rt.tag_id
         LEFT JOIN media_assets m ON m.resource_id = r.id
         LEFT JOIN LATERAL (
           SELECT submitter_id
@@ -225,7 +234,7 @@ export class ResourcesController {
       submitter: row.submitter_id
         ? {
             id: row.submitter_id,
-            nickname: row.submitter_nickname,
+            nickname: publicDisplayName(row.submitter_nickname),
             avatarUrl: row.submitter_avatar_url,
           }
         : null,

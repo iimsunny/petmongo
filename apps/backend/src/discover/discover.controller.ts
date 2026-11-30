@@ -1,4 +1,8 @@
 import {
+  PRIVATE_DISPLAY_NAME_PATTERN,
+  publicDisplayName,
+} from '../common/public-display-name';
+import {
   BadRequestException,
   Body,
   Controller,
@@ -89,7 +93,7 @@ export class DiscoverController {
           AND (
             $3::text IS NULL OR
             p.title ILIKE '%' || $3 || '%' OR
-            p.author_name ILIKE '%' || $3 || '%' OR
+            (p.author_name !~ $5::text AND p.author_name ILIKE '%' || $3 || '%') OR
             EXISTS (
               SELECT 1
               FROM unnest(COALESCE(p.tags, '{}'::text[])) AS tag
@@ -98,14 +102,20 @@ export class DiscoverController {
           )
         ORDER BY p.created_at DESC
       `,
-      [category || null, city || null, q || null, userId],
+      [
+        category || null,
+        city || null,
+        q || null,
+        userId,
+        PRIVATE_DISPLAY_NAME_PATTERN,
+      ],
     );
 
     return rows.map((row) => ({
       id: row.id,
       title: row.title,
       authorId: row.author_id,
-      authorName: row.author_name,
+      authorName: publicDisplayName(row.author_name) ?? '匿名宠友',
       authorAvatarUrl: row.author_avatar_url,
       coverUrl: row.cover_url ?? deriveCover(row),
       imageUrls: row.image_urls ?? [],
@@ -177,30 +187,24 @@ export class DiscoverController {
       }
     }
 
-    let authorName = body.authorName?.trim();
+    let authorName = publicDisplayName(body.authorName);
     let avatarFromUser = authorAvatarUrl;
     if (!authorName || !avatarFromUser) {
       const rows = await this.databaseService.query<{
         nickname: string | null;
-        phone: string | null;
         avatar_url: string | null;
-      }>(
-        `SELECT nickname, phone, avatar_url FROM users WHERE id = $1 LIMIT 1`,
-        [currentUser.id],
-      );
+      }>(`SELECT nickname, avatar_url FROM users WHERE id = $1 LIMIT 1`, [
+        currentUser.id,
+      ]);
       const u = rows[0];
       if (u) {
-        authorName = authorName || u.nickname || u.phone || '匿名';
+        authorName = authorName || publicDisplayName(u.nickname);
         avatarFromUser = avatarFromUser || u.avatar_url || undefined;
-      } else {
-        authorName = authorName || '匿名';
       }
     }
 
     const computedCover =
-      coverUrl?.trim() ||
-      (postType === 'image' ? images[0] : null) ||
-      null;
+      coverUrl?.trim() || (postType === 'image' ? images[0] : null) || null;
 
     const result = await this.databaseService.query<{ id: string }>(
       `
@@ -232,7 +236,7 @@ export class DiscoverController {
       [
         title,
         currentUser.id,
-        authorName,
+        authorName ?? '匿名宠友',
         avatarFromUser || null,
         computedCover,
         postType,

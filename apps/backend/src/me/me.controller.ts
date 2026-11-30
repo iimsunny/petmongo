@@ -1,3 +1,4 @@
+import { publicDisplayName } from '../common/public-display-name';
 import { Controller, Get, Query } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -24,7 +25,6 @@ interface MyPostRow {
 interface UserBriefRow {
   id: string;
   nickname: string | null;
-  phone: string | null;
   avatar_url: string | null;
   bio: string | null;
   city: string | null;
@@ -53,7 +53,7 @@ const mapPost = (row: MyPostRow) => ({
   id: row.id,
   title: row.title,
   authorId: row.author_id,
-  authorName: row.author_name,
+  authorName: publicDisplayName(row.author_name) ?? '匿名宠友',
   authorAvatarUrl: row.author_avatar_url,
   coverUrl:
     row.cover_url ??
@@ -111,7 +111,7 @@ export class MeController {
     const rows = await this.databaseService.query<UserBriefRow>(
       `
         SELECT
-          u.id, u.nickname, u.phone, u.avatar_url, u.bio, u.city,
+          u.id, u.nickname, u.avatar_url, u.bio, u.city,
           f.created_at AS followed_at
         FROM follows f
         JOIN users u ON u.id = f.following_id
@@ -128,7 +128,7 @@ export class MeController {
     const rows = await this.databaseService.query<UserBriefRow>(
       `
         SELECT
-          u.id, u.nickname, u.phone, u.avatar_url, u.bio, u.city,
+          u.id, u.nickname, u.avatar_url, u.bio, u.city,
           f.created_at AS followed_at
         FROM follows f
         JOIN users u ON u.id = f.follower_id
@@ -211,8 +211,8 @@ export class MeController {
 function mapUserBrief(row: UserBriefRow) {
   return {
     id: row.id,
-    nickname: row.nickname,
-    phone: row.phone,
+    nickname: publicDisplayName(row.nickname),
+    phone: null,
     avatarUrl: row.avatar_url,
     bio: row.bio,
     city: row.city,

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
@@ -45,13 +46,24 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_SECRET') || 'dev-only-change-me',
-        signOptions: {
-          expiresIn: (config.get<string>('JWT_EXPIRES_IN') ||
-            '30d') as `${number}${'s' | 'm' | 'h' | 'd'}`,
-        },
-      }),
+      useFactory: (config: ConfigService) => {
+        const secret = config.get<string>('JWT_SECRET')?.trim();
+        if (
+          config.get<string>('NODE_ENV') === 'production' &&
+          (!secret ||
+            secret.length < 32 ||
+            secret === 'change-me-to-a-long-random-string')
+        ) {
+          throw new Error('生产环境必须设置至少 32 字符的随机 JWT_SECRET');
+        }
+        return {
+          secret: secret || randomBytes(32).toString('hex'),
+          signOptions: {
+            expiresIn: (config.get<string>('JWT_EXPIRES_IN') ||
+              '30d') as `${number}${'s' | 'm' | 'h' | 'd'}`,
+          },
+        };
+      },
     }),
     DatabaseModule,
     UploadsModule,

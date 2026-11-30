@@ -54,9 +54,7 @@ describe('FollowsController', () => {
     });
 
     it('is idempotent when already followed', async () => {
-      dbQuery
-        .mockResolvedValueOnce([{ id: target }])
-        .mockResolvedValueOnce([]); // insert returned nothing
+      dbQuery.mockResolvedValueOnce([{ id: target }]).mockResolvedValueOnce([]); // insert returned nothing
       await controller.followUser(me, target);
       expect(dbQuery).toHaveBeenCalledTimes(2);
     });

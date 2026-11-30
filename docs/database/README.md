@@ -22,18 +22,13 @@ docs/database/
 
 ## 初始化一个全新数据库
 
-推荐使用项目根目录的 `docker-compose.yml`：
+在项目根目录启动 PostgreSQL：
 
 ```powershell
 docker compose up -d postgres
-
-# 等容器 ready 后导入 schema + seed
-docker cp docs/database/schema.sql petmongo-postgres:/tmp/schema.sql
-docker cp docs/database/seed.sql   petmongo-postgres:/tmp/seed.sql
-
-docker exec petmongo-postgres psql -U petmongo -d petmongo -f /tmp/schema.sql
-docker exec petmongo-postgres psql -U petmongo -d petmongo -f /tmp/seed.sql
 ```
+
+全新数据卷会自动导入 `schema.sql` 和 `seed.sql`。使用本机 PostgreSQL 时，创建开发数据库，再按相同顺序使用 `psql -f` 导入。已有数据库请按其结构版本核对迁移。
 
 执行完毕后，`apps/backend` 里的 `.env` 使用：
 

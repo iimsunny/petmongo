@@ -1,3 +1,4 @@
+import { publicDisplayName } from '../common/public-display-name';
 import {
   BadRequestException,
   Body,
@@ -75,11 +76,12 @@ export class UsersController {
       throw new NotFoundException('用户不存在');
     }
 
+    const isOwner = viewerId === user.id;
     return {
       id: user.id,
-      phone: user.phone,
-      email: user.email,
-      nickname: user.nickname,
+      phone: isOwner ? user.phone : null,
+      email: isOwner ? user.email : null,
+      nickname: isOwner ? user.nickname : publicDisplayName(user.nickname),
       avatarUrl: user.avatar_url,
       coverUrl: user.cover_url,
       city: user.city,
@@ -163,6 +165,6 @@ export class UsersController {
       [id, ...values],
     );
 
-    return this.getUser(id);
+    return this.getUser(id, currentUser);
   }
 }

@@ -1,3 +1,4 @@
+import { publicDisplayName } from '../common/public-display-name';
 import {
   BadRequestException,
   Body,
@@ -93,7 +94,7 @@ export class PostsController {
       id: row.id,
       title: row.title,
       authorId: row.author_id,
-      authorName: row.author_name,
+      authorName: publicDisplayName(row.author_name) ?? '匿名宠友',
       authorAvatarUrl: row.author_avatar_url,
       coverUrl: row.cover_url,
       imageUrls: row.image_urls ?? [],
@@ -130,9 +131,10 @@ export class PostsController {
     const rows = await this.databaseService.query<{
       author_id: string | null;
       post_type: string;
-    }>(`SELECT author_id, post_type FROM discover_posts WHERE id = $1 LIMIT 1`, [
-      postId,
-    ]);
+    }>(
+      `SELECT author_id, post_type FROM discover_posts WHERE id = $1 LIMIT 1`,
+      [postId],
+    );
     if (!rows[0]) throw new NotFoundException('帖子不存在');
     if (!rows[0].author_id || rows[0].author_id !== currentUser.id) {
       throw new ForbiddenException('只能编辑自己发布的帖子');
@@ -280,10 +282,9 @@ export class PostsController {
     const rows = await this.databaseService.query<{
       author_id: string | null;
       likes: number;
-    }>(
-      `SELECT author_id, likes FROM discover_posts WHERE id = $1 LIMIT 1`,
-      [postId],
-    );
+    }>(`SELECT author_id, likes FROM discover_posts WHERE id = $1 LIMIT 1`, [
+      postId,
+    ]);
     const row = rows[0];
     if (!row) throw new NotFoundException('帖子不存在');
     if (!row.author_id || row.author_id !== currentUser.id) {

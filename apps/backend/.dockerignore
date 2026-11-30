@@ -9,3 +9,5 @@ coverage
 .gitignore
 README.md
 test
+public/media/*
+!public/media/.gitkeep

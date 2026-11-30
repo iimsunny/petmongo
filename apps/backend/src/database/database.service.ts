@@ -8,8 +8,15 @@ export class DatabaseService implements OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
 
   constructor(private readonly configService: ConfigService) {
+    const configuredUrl = this.configService.get<string>('DATABASE_URL');
+    if (
+      this.configService.get<string>('NODE_ENV') === 'production' &&
+      (!configuredUrl || new URL(configuredUrl).password === 'petmongo_pwd')
+    ) {
+      throw new Error('生产环境必须设置独立的 DATABASE_URL');
+    }
     const connectionString =
-      this.configService.get<string>('DATABASE_URL') ||
+      configuredUrl ||
       'postgres://petmongo:petmongo_pwd@localhost:5432/petmongo';
 
     const sanitized = connectionString.replace(

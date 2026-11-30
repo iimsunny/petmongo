@@ -1,64 +1,67 @@
 # Pétmongo
 
-宠物友好资源信息型 App。Monorepo 结构，当前包含：
+Pétmongo 是一个宠物友好资源与社区 App。宠物友好场所的信息常散落在社交帖子里。Pétmongo 将场所分类、位置、安全提示、推荐时段和验证状态放在同一张资源详情页，方便养宠人出门前参考。用户可以查找、收藏、提交资源，也可以分享图文和视频。
 
+项目处于 **MVP 本地演示阶段**。应用使用 Codex 辅助开发，详情见[维护案例](docs/portfolio.md)。[项目进度](STATUS.md)
+
+## 界面导览
+
+以下是本地 Web 版的真实运行截图。截图拍摄于本轮修改前，已裁去浏览器与桌面边缘，并遮盖账号信息。首页保留了当时的标签重复现象。
+
+| 首页 · 按场所类型浏览 | 资源详情 · 出门前查看提示 | 发现 · 浏览与搜索社区帖子 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" width="235" alt="资源首页，含类别筛选、收藏和验证状态"> | <img src="docs/screenshots/resource-detail.png" width="235" alt="五龙湖公园详情，含位置、安全提示和推荐时段"> | <img src="docs/screenshots/discover.png" width="235" alt="发现页，两列社区帖子和分类，账号已遮盖"> |
+
+| 发布 · 发帖或提交资源 | 我的 · 查看帖子、提交与收藏 |
+| :---: | :---: |
+| <img src="docs/screenshots/publish.png" width="235" alt="发布页，含发帖与提交资源的切换"> | <img src="docs/screenshots/profile.png" width="235" alt="个人主页，含帖子、资源提交和收藏三个面板，账号已遮盖"> |
+
+```mermaid
+flowchart LR
+    A["首页筛选场所"] --> B["详情查看位置、安全提示、推荐时段"]
+    B --> C["登录后收藏"]
+    D["登录后提交场所"] --> E["待审核资源"]
+    F["发现社区帖子"] --> G["登录后发帖、评论与关注"]
 ```
-petmongo/
-├── apps/
-│   ├── backend/     # NestJS + PostgreSQL API
-│   ├── mobile/      # Expo 旧版（存量，后续归档）
-│   └── mobile-v2/   # Expo + TypeScript + React Navigation（新主线）
-├── docs/
-│   ├── database/    # schema.sql / seed.sql / migrations
-│   └── app_framework.md
-├── docker-compose.yml
-└── .github/workflows/ci.yml
-```
 
-## 快速开始（本地开发）
+## 本地运行
 
-### 方式 A：Docker（推荐）
-需要预装 Docker Desktop。
+推荐 Node.js 20 和 Docker Desktop。在仓库根目录执行：
 
 ```bash
-docker compose up -d
-# 首次启动后导入 schema
-docker compose exec postgres psql -U petmongo -d petmongo -f /docker-entrypoint-initdb.d/schema.sql
-docker compose exec postgres psql -U petmongo -d petmongo -f /docker-entrypoint-initdb.d/seed.sql
+docker compose up -d --build
+curl http://localhost:3000/api/health/db
 ```
 
-后端会在 http://localhost:3000 可用。
+首次使用新数据库卷时，PostgreSQL 自动按顺序导入 `schema.sql` 和 `seed.sql`。种子内容只用于演示。已有数据卷会保留现有数据，数据库说明见[初始化文档](docs/database/README.md)。
 
-### 方式 B：本机 Node + 本机 Postgres
-1) 启动 Postgres，创建库 `petmongo`。
-2) 后端：
-```powershell
-cd apps/backend
-copy .env.example .env     # 首次
-npm install
-npm run start:dev
-```
-3) 移动端（新版）：
-```powershell
+另开一个终端，在仓库根目录执行：
+
+```bash
 cd apps/mobile-v2
-npm install
-npm run start              # 按 w 打开 Web，或手机扫码 Expo Go
+npm ci
+npm run web
 ```
 
-## 环境变量
+Web 默认访问 `http://localhost:3000`。本地演示可在应用里使用测试手机号和密码注册，再试发帖、提交和收藏。手机端使用 `npm run start`，并通过 `EXPO_PUBLIC_API_BASE_URL` 指向手机可访问的后端。默认 Compose 端口只绑定本机回环地址。
 
-后端：复制 `apps/backend/.env.example` → `apps/backend/.env` 后填写。  
-移动端：`EXPO_PUBLIC_API_BASE_URL` 指定后端地址（默认 Web 用 `http://localhost:3000`，手机用局域网 IP）。
+也可在本机运行 PostgreSQL。导入结构和种子后进入 `apps/backend`，复制 `.env.example` 为 `.env`，设置连接地址，再执行 `npm ci` 和 `npm run start:dev`。
 
-## CI
+| 配置 | 用途 |
+| --- | --- |
+| `DATABASE_URL` | 后端 PostgreSQL 连接。生产环境使用独立连接配置。 |
+| `JWT_SECRET`、`JWT_EXPIRES_IN` | 签名密钥与有效期。本地密钥留空时会在启动时随机生成，重启后需重新登录。 |
+| `CORS_ORIGINS` | 逗号分隔的后端跨域白名单。 |
+| `EXPO_PUBLIC_API_BASE_URL` | 客户端访问的 API 地址。手机端可填写开发机的局域网地址。 |
 
-GitHub Actions 在 push / PR 时会跑：后端 lint + build + test，Docker 镜像 smoke build，移动端 type-check。
+## 技术栈
 
-## 上线前清单
+- `apps/mobile-v2` · Expo、React Native、TypeScript、React Navigation。当前客户端主线。
+- `apps/backend` · NestJS、PostgreSQL、JWT、本地文件存储。
+- `apps/mobile` · 旧版 Expo 客户端，保留用于历史参考。
+- `docs/database` · 数据库结构、演示种子和历史迁移。
+- `.github/workflows` · GitHub Actions，检查后端构建、测试、Docker 镜像和移动端类型。
 
-见 `docs/launch-checklist.md`（待补）。当前待办的大项：
-- [ ] JWT / ValidationPipe / Throttler / 全局异常过滤器
-- [ ] 阿里云 OSS 上传接口 + 短信验证码
-- [ ] 管理后台（审核队列、资源管理）
-- [ ] 隐私政策 / 账号注销 / 合规页面
-- [ ] 生产 HTTPS 部署 + 监控告警
+## Codex 辅助开发实践
+
+本轮维护根据真实截图定位了资源标签重复，也根据现有认证代码收紧了登录和公开账号资料。案例记录了改动、验证方法和限制。产品功能围绕资源与社区，Codex 用于开发过程。[阅读维护案例](docs/portfolio.md)

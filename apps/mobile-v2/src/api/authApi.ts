@@ -6,13 +6,6 @@ export type AuthResult = {
   token: string;
 };
 
-export const oneClickLogin = async (payload: { phone: string }): Promise<AuthResult> =>
-  request<AuthResult>('/api/auth/one-click', {
-    method: 'POST',
-    skipAuth: true,
-    body: JSON.stringify(payload),
-  });
-
 export const login = async (payload: {
   identifier: string;
   password: string;

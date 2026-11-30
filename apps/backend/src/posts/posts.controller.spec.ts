@@ -95,9 +95,9 @@ describe('PostsController', () => {
 
     it('throws 404 when post not found', async () => {
       dbQuery.mockResolvedValueOnce([]);
-      await expect(controller.getPostDetail(me, POST_ID)).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        controller.getPostDetail(me, POST_ID),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

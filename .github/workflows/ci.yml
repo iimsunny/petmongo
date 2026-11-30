@@ -8,8 +8,22 @@ on:
 
 jobs:
   backend:
-    name: Backend (lint + build)
+    name: Backend (lint + build + tests)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: petmongo
+          POSTGRES_PASSWORD: petmongo_test
+          POSTGRES_DB: petmongo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd 'pg_isready -U petmongo -d petmongo'
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: apps/backend
@@ -29,6 +43,15 @@ jobs:
         run: npm run build
       - name: Unit tests
         run: npm test -- --ci
+      - name: Initialize PostgreSQL test database
+        run: |
+          docker exec -i ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U petmongo -d petmongo < ../../docs/database/schema.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U petmongo -d petmongo < ../../docs/database/seed.sql
+      - name: API regression tests
+        env:
+          DATABASE_URL: postgres://petmongo:petmongo_test@127.0.0.1:5432/petmongo
+          RUN_DB_TESTS: '1'
+        run: npm run test:e2e -- --ci --runInBand
 
   mobile:
     name: Mobile (type-check)
@@ -46,10 +69,8 @@ jobs:
           cache-dependency-path: apps/mobile-v2/package-lock.json
       - name: Install dependencies
         run: npm ci --ignore-scripts
-        continue-on-error: true
       - name: Type-check
-        run: npx tsc --noEmit
-        continue-on-error: true
+        run: npm run typecheck
 
   docker:
     name: Docker build smoke test

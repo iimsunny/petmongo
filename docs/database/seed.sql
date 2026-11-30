@@ -90,35 +90,10 @@ INSERT INTO resource_tags (resource_id, tag_id) VALUES
   ('55555555-3333-3333-3333-333333333333', '44444444-7777-7777-7777-777777777777')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO media_assets (id, resource_id, type, url, thumb_url, sort_order) VALUES
-  (
-    '66666666-1111-1111-1111-111111111111',
-    '55555555-4444-4444-4444-444444444444',
-    'image',
-    '/media/微信图片_20260125131840_59_2.jpg',
-    NULL,
-    1
-  ),
-  (
-    '66666666-2222-2222-2222-222222222222',
-    '55555555-1111-1111-1111-111111111111',
-    'image',
-    '/media/微信图片_20260125131841_60_2.jpg',
-    NULL,
-    1
-  ),
-  (
-    '66666666-3333-3333-3333-333333333333',
-    '55555555-3333-3333-3333-333333333333',
-    'image',
-    '/media/微信图片_20260125131842_62_2.jpg',
-    NULL,
-    1
-  )
-ON CONFLICT (id) DO NOTHING;
+-- The local seed uses cover-free examples. Runtime uploads are not part of the repository.
 
 INSERT INTO discover_posts (
-  id, title, author_name, author_avatar_url, cover_url, media_url, category, city, tags, post_type, likes
+  id, title, author_name, author_avatar_url, cover_url, body, category, city, tags, post_type, likes
 ) VALUES
   (
     '88888888-1111-1111-1111-111111111111',
@@ -126,11 +101,11 @@ INSERT INTO discover_posts (
     '泡泡小熊',
     NULL,
     NULL,
-    NULL,
+    '出门前查看步道的宠物规定，带上牵引绳、水和拾便袋。',
     '户外',
     '上海',
     ARRAY['遛狗', '户外', '秋游'],
-    'image',
+    'text',
     1887
   ),
   (
@@ -139,11 +114,11 @@ INSERT INTO discover_posts (
     '橘子汽水',
     NULL,
     NULL,
-    NULL,
+    '定期观察食欲、饮水、活动和体重变化，记录异常并咨询兽医。',
     '宠物健康',
     '上海',
     ARRAY['体检', '健康', '护理'],
-    'image',
+    'text',
     421
   ),
   (
@@ -152,11 +127,11 @@ INSERT INTO discover_posts (
     'Sein',
     NULL,
     NULL,
-    NULL,
+    '在安静环境中练习短时间等待，完成一次就及时奖励。',
     '宠物训练',
     '上海',
     ARRAY['训练', '坐下', '等待'],
-    'image',
+    'text',
     102
   ),
   (
@@ -165,11 +140,11 @@ INSERT INTO discover_posts (
     '糖糖',
     NULL,
     NULL,
-    NULL,
+    '挑选保暖用品时先看尺寸和活动范围，避免影响走路。',
     '宠物用品',
     '上海',
     ARRAY['冬季', '用品', '保暖'],
-    'image',
+    'text',
     356
   ),
   (
@@ -178,11 +153,11 @@ INSERT INTO discover_posts (
     '木木',
     NULL,
     NULL,
-    NULL,
+    '准备牵引绳、水、拾便袋和熟悉的垫子，并确认目的地的宠物规则。',
     '旅行',
     '上海',
     ARRAY['旅行', '清单', '出行'],
-    'image',
+    'text',
     97
   ),
   (
@@ -191,24 +166,11 @@ INSERT INTO discover_posts (
     '柠檬派',
     NULL,
     NULL,
-    NULL,
+    '优先选择视野开阔且允许牵绳进入的路线，提前确认开放时段。',
     '推荐',
     '上海',
     ARRAY['草坪', '路线', '推荐'],
-    'image',
+    'text',
     2690
-  ),
-  (
-    '88888888-7777-7777-7777-777777777777',
-    '视频：狗狗城市散步记录',
-    '阿布',
-    NULL,
-    NULL,
-    'https://example.com/video/dogwalk.mp4',
-    '推荐',
-    '上海',
-    ARRAY['视频', '散步', '记录'],
-    'video',
-    542
   )
 ON CONFLICT (id) DO NOTHING;

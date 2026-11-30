@@ -76,8 +76,3 @@ export class LoginDto {
   @Length(6, 64, { message: '密码至少 6 位' })
   password!: string;
 }
-
-export class OneClickDto {
-  @Matches(PHONE_RE, { message: '请输入正确的 11 位手机号' })
-  phone!: string;
-}

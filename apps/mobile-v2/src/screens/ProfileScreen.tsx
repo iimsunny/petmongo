@@ -267,7 +267,7 @@ export const ProfileScreen = ({ navigation }: Props) => {
             style={styles.loginButton}
             onPress={() => navigation.navigate('Auth')}
           >
-            <Text style={styles.loginButtonText}>一键登录 / 注册</Text>
+            <Text style={styles.loginButtonText}>登录 / 注册</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -306,7 +306,7 @@ export const ProfileScreen = ({ navigation }: Props) => {
             )}
 
             <Text style={styles.name}>
-              {user.nickname ?? user.phone ?? '未命名宠友'}
+              {user.nickname ?? '未命名宠友'}
             </Text>
             <Text style={styles.meta}>
               {user.city ?? '暂未设置城市'}

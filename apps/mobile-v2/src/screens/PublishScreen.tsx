@@ -132,7 +132,7 @@ export const PublishScreen = ({ navigation, route }: Props) => {
             style={styles.loginButton}
             onPress={() => navigation.navigate('Auth')}
           >
-            <Text style={styles.loginButtonText}>一键登录 / 注册</Text>
+            <Text style={styles.loginButtonText}>登录 / 注册</Text>
           </Pressable>
         </View>
       </SafeAreaView>

@@ -1,3 +1,4 @@
+import { publicDisplayName } from '../common/public-display-name';
 import {
   BadRequestException,
   Body,
@@ -24,7 +25,6 @@ interface CommentRow {
   body: string;
   created_at: string;
   user_nickname: string | null;
-  user_phone: string | null;
   user_avatar_url: string | null;
   is_author: boolean;
 }
@@ -41,9 +41,7 @@ export class CommentsController {
    */
   @Get('posts/:id/comments')
   @Public()
-  async listComments(
-    @Param('id', new ParseUUIDPipe()) postId: string,
-  ) {
+  async listComments(@Param('id', new ParseUUIDPipe()) postId: string) {
     const rows = await this.databaseService.query<CommentRow>(
       `
         SELECT
@@ -53,7 +51,6 @@ export class CommentsController {
           c.body,
           c.created_at,
           u.nickname  AS user_nickname,
-          u.phone     AS user_phone,
           u.avatar_url AS user_avatar_url,
           (p.author_id IS NOT NULL AND c.user_id = p.author_id) AS is_author
         FROM post_comments c
@@ -72,8 +69,8 @@ export class CommentsController {
       userId: r.user_id,
       body: r.body,
       createdAt: r.created_at,
-      userNickname: r.user_nickname,
-      userPhone: r.user_phone,
+      userNickname: publicDisplayName(r.user_nickname),
+      userPhone: null,
       userAvatarUrl: r.user_avatar_url,
       isAuthor: !!r.is_author,
     }));

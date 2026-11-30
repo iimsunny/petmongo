@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
@@ -20,6 +21,7 @@ export const DiscoverPostCard = ({
   masonry = false,
 }: Props) => {
   const cover = resolveMediaUrl(item.coverUrl ?? item.mediaUrl ?? null);
+  const [failedCover, setFailedCover] = useState<string | null>(null);
   const avatar = resolveMediaUrl(item.authorAvatarUrl ?? null);
 
   return (
@@ -32,8 +34,12 @@ export const DiscoverPostCard = ({
       ]}
     >
       <View style={styles.coverWrap}>
-        {cover ? (
-          <Image source={{ uri: cover }} style={[styles.cover, { aspectRatio }]} />
+        {cover && cover !== failedCover ? (
+          <Image
+            source={{ uri: cover }}
+            style={[styles.cover, { aspectRatio }]}
+            onError={() => setFailedCover(cover)}
+          />
         ) : (
           <View
             style={[styles.cover, styles.coverPlaceholder, { aspectRatio }]}
@@ -41,7 +47,7 @@ export const DiscoverPostCard = ({
             <Text style={styles.coverPlaceholderText} numberOfLines={6}>
               {item.postType === 'text'
                 ? item.body || item.title || '文字帖'
-                : '暂无封面'}
+                : item.category}
             </Text>
           </View>
         )}
@@ -120,12 +126,13 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderStrong,
   },
   coverPlaceholder: {
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
   coverPlaceholderText: {
-    color: '#666',
+    color: colors.textSecondary,
     fontWeight: '700',
     fontSize: 13,
     textAlign: 'center',
