@@ -4,7 +4,7 @@ Pétmongo 是一个宠物友好资源与社区 App。宠物友好场所的信息
 
 项目处于 **MVP 本地演示阶段**，使用 Codex 辅助开发。[查看项目进度](STATUS.md)
 
-**作品集** · [全部项目](docs/portfolio.md) · [腹部 MRI → 合成 CT 技术案例](docs/portfolio.md#医疗影像项目)
+**作品集** · [全部项目](docs/portfolio.md) · [腹部 MRI → 合成 CT 技术案例](docs/portfolio.md#医疗影像项目) · [车载存储写入测试案例](docs/portfolio.md#车载存储写入测试工具)
 
 ## 界面导览
 
